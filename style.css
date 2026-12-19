@@ -146,3 +146,41 @@ details.secret h2,details.card h2{margin:10px 0 6px}
 .tv::after{content:"";position:absolute;inset:auto 0 0 0;height:18vh;background:linear-gradient(transparent,rgba(0,0,0,.55));pointer-events:none}
 .stage{position:relative;z-index:1}
 .setup{background:rgba(0,0,0,.35);border-radius:20px}
+.tv{background-image:
+  linear-gradient(90deg,rgba(20,0,6,.82) 0%,rgba(20,0,6,.45) 34%,rgba(20,0,6,.78) 52%,rgba(20,0,6,.86) 100%),
+  var(--bgimg,none),
+  radial-gradient(ellipse 28% 60% at 18% 0%,rgba(255,240,200,.22),transparent 70%),
+  repeating-linear-gradient(90deg,rgba(0,0,0,.28) 0 2.2%,rgba(255,255,255,.04) 3.2%,rgba(0,0,0,.28) 4.4%);
+  background-size:cover,cover,auto,auto;background-position:center}
+.banner h1{font-size:clamp(40px,4.6vw,78px);color:var(--ink);text-shadow:0 4px 24px #000}
+.banner .kicker{margin-top:6px}
+.banner{border-bottom:4px solid var(--gold);padding-bottom:10px;animation:slide .4s both}
+.dock{display:flex;flex-direction:column;align-items:center;align-self:flex-start}
+.dock .mug{margin-bottom:-8px;z-index:1}
+.dockbox{background:linear-gradient(#7a4520,#3a1c08);border-top:6px solid #a8662f;color:var(--gold);font-family:Anton,sans-serif;letter-spacing:2px;padding:10px 34px;border-radius:6px 6px 0 0;box-shadow:0 10px 30px #000a;min-width:clamp(220px,22vw,360px);text-align:center}
+.jury{display:flex;flex-direction:column}
+.jury .lineup{justify-content:center;padding:0 10px}
+.jurybench{background:linear-gradient(#7a4520,#3a1c08);border-top:6px solid #a8662f;color:var(--gold);font-family:Anton,sans-serif;letter-spacing:2px;padding:8px;text-align:center;border-radius:6px;margin-top:-6px;box-shadow:0 10px 30px #000a}
+.meter{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:16px;align-items:center;font-weight:800;font-size:clamp(18px,1.6vw,26px)}
+.meter .track{height:30px;background:rgba(255,255,255,.15);border-radius:15px;overflow:hidden}
+.meter .mfill{height:100%;border-radius:15px;transition:width 1.4s cubic-bezier(.2,1,.3,1)}
+.meter b{font-family:Anton,sans-serif;font-weight:400;font-size:1.6em}
+.qsmall{display:grid;gap:6px;font-size:clamp(14px,1.2vw,19px)}
+.qsmall div{background:rgba(0,0,0,.35);border-radius:8px;padding:8px 12px}
+.qsmall b{color:var(--gold)}
+.mic{background:var(--red);color:#fff}
+.mic.on{animation:pulse .6s infinite alternate}
+.phone .poll{display:grid;gap:12px}
+.phone .poll button{min-height:68px;font-family:Anton,sans-serif;font-weight:400;font-size:26px}
+.phone .poll .pg{background:var(--red);color:#fff}.phone .poll .pf{background:var(--green);color:var(--cardink)}
+.phone .qsmall .card{padding:10px 14px}
+.brow{transform-box:fill-box;transform-origin:center}
+.angry .brow.l{transform:rotate(16deg) translateY(4px)}
+.angry .brow.r{transform:rotate(-16deg) translateY(4px)}
+.dock .mug.big{width:clamp(120px,11vw,200px)}
+.dock .mug.big .ph{font-size:70px}
+.dock .mug.big .nm{font-size:clamp(18px,1.5vw,26px)}
+.stage{gap:16px}
+.stage .timer{font-size:clamp(48px,5.5vw,96px)}
+.jury .mug{width:clamp(80px,7.5vw,120px)}
+.qsmall{max-height:26vh;overflow:hidden}

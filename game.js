@@ -217,7 +217,7 @@ function hostMain() {
           <option value="off">Ohne KI (eingebauter Notfall-Richter)</option>
         </select></div>
       <div class="row" id="keyrow"><label for="apikey">Anthropic-API-Key</label><input id="apikey" type="password" autocomplete="off" placeholder="sk-ant-..."></div>
-      <div class="row"><button id="aitest" class="ghost">KI testen (Anmeldung bei Puter erscheint hier)</button><div id="aires" class="small"></div></div>
+      <div class="row"><button id="aitest" class="ghost">KI testen</button><div id="aires" class="small"></div></div>
       <div class="row"><label for="voicesel">Stimme des Richters</label>
         <select id="voicesel"><option value="">Automatisch</option>${vs.map(v => `<option ${v.name === S.voiceName ? "selected" : ""}>${esc(v.name)}</option>`).join("")}<option value="__off">Stumm (nur Text)</option></select>
         <button id="voicetest" class="ghost">Stimme anhören</button></div>

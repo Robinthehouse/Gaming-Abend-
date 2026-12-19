@@ -43,7 +43,7 @@ function hostMain() {
   function newState() {
     const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";
     let code = ""; for (let i = 0; i < 4; i++) code += L[Math.floor(Math.random() * L.length)];
-    return { code, b: 0, phase: "lobby", round: 0, total: 3, qrounds: 2, players: {}, order: [], rd: null, usedCases: [], defOrder: [], hate: null, love: null, charges: [], history: [], voice: true, voiceName: "", lastPts: {}, final: null };
+    return { code, b: 0, phase: "lobby", round: 0, total: 2, qrounds: 2, players: {}, order: [], rd: null, usedCases: [], defOrder: [], hate: null, love: null, charges: [], history: [], voice: true, voiceName: "", lastPts: {}, final: null };
   }
   if (!S || !S.code) S = newState();
 
@@ -221,7 +221,7 @@ function hostMain() {
       <div class="row"><label for="voicesel">Stimme des Richters</label>
         <select id="voicesel"><option value="">Automatisch</option>${vs.map(v => `<option ${v.name === S.voiceName ? "selected" : ""}>${esc(v.name)}</option>`).join("")}<option value="__off">Stumm (nur Text)</option></select>
         <button id="voicetest" class="ghost">Stimme anhören</button></div>
-      <div class="row"><label for="rounds">Runden</label><select id="rounds">${[3, 4, 5, 6].map(n => `<option ${n === S.total ? "selected" : ""}>${n}</option>`).join("")}</select><div class="small">Jede Runde hat einen neuen Angeklagten. 3 Runden dauern etwa 25 Minuten.</div></div>
+      <div class="row"><label for="rounds">Runden</label><select id="rounds">${[1, 2, 3, 4, 5].map(n => `<option ${n === S.total ? "selected" : ""}>${n}</option>`).join("")}</select><div class="small">Jede Runde hat einen neuen Angeklagten. Ein Fall dauert etwa 8 bis 10 Minuten.</div></div>
       <div class="row"><label for="qr">Fragerunden pro Fall (maximal)</label><select id="qr">${[1, 2, 3].map(n => `<option ${n === (S.qrounds || 2) ? "selected" : ""}>${n}</option>`).join("")}</select><div class="small">Sind sich die Geschworenen früher einig, geht es direkt zum Urteil.</div></div>
       <button id="open" style="font-size:22px;min-height:64px">${running ? "Spiel fortsetzen" : "Gerichtssaal öffnen"}</button>
       ${running ? `<button id="reset" class="ghost">Neues Spiel (alles löschen)</button>` : ""}

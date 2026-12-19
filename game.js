@@ -321,6 +321,9 @@ function hostMain() {
         <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button id="bstart" ${n < 3 ? "disabled" : ""} style="font-size:22px">Verhandlung starten (${n} Spieler)</button>
         <button id="bbot" class="ghost">Testspieler hinzufügen</button><span class="small">${n < 3 ? "Mindestens 3 Spieler" : ""}</span></div>`;
       document.getElementById("bstart").onclick = () => runGame();
+      let fb = document.getElementById("bstart2");
+      if (!fb) { fb = document.createElement("button"); fb.id = "bstart2"; fb.className = "startfix"; document.body.appendChild(fb); }
+      fb.textContent = `Verhandlung starten (${n})`; fb.disabled = n < 3; fb.onclick = () => runGame();
       document.getElementById("bbot").onclick = addBot;
       st.querySelectorAll("[data-kick]").forEach(b => b.onclick = () => { const pid = b.dataset.kick; delete S.players[pid]; S.order = S.order.filter(p => p !== pid); S.kicked = (S.kicked || []).concat(pid); refreshStage(); broadcast(); });
     }
@@ -536,6 +539,7 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
   let running = false;
   async function runGame() {
     if (running) return; running = true;
+    const fb = document.getElementById("bstart2"); if (fb) fb.remove();
     if (S.round === 0) {
       S.order.forEach(p => S.players[p].score = 0); S.charges = []; S.history = []; S.usedCases = [];
       S.defOrder = shuffle(S.order); prefetchCache = {};

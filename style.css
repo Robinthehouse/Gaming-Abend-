@@ -214,3 +214,8 @@ details.secret h2,details.card h2{margin:10px 0 6px}
 .howto{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .howto div{background:rgba(0,0,0,.5);border-left:6px solid var(--gold);border-radius:12px;padding:14px 18px;font-size:clamp(15px,1.3vw,21px);font-weight:600}
 .howto b{display:block;font-family:Anton,sans-serif;font-weight:400;color:var(--gold);font-size:1.4em}
+.startfix{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);z-index:60;font-size:24px;min-height:64px;padding:14px 34px;box-shadow:0 10px 40px #000c}
+.lobby .lineup{max-height:62vh;overflow:auto;gap:10px}
+.lobby .mug{width:clamp(70px,6.5vw,110px)}
+.lobby .mug .ph{font-size:34px}
+.lobby .mug .nm{font-size:14px}

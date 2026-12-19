@@ -76,6 +76,6 @@ window.CONTENT = {
   ],
   urteile_schuldig: ["Die Beweislage ist erdrückend. Wie Ihr Mundgeruch.", "Die Verteidigung war so überzeugend wie ein Toupet im Sturm.", "Das Gericht hätte Sie auch ohne Beweise verurteilt. Aus Prinzip."],
   urteile_frei: ["Mangels Beweisen frei. Aber das Gericht weiß Bescheid.", "Freispruch. Bitte verlassen Sie den Saal, bevor das Gericht seine Meinung ändert.", "Frei. Die Geschworenen waren zu dumm für eine Verurteilung."],
-  intro: "Ruhe im Saal! Hier spricht Richter Gnadenlos. Die Regeln sind einfach. Einer von euch wird angeklagt. Ob er es wirklich war, weiß nur er selbst. Und ein Insider unter euch Geschworenen. Ihr anderen müsst es im Kreuzverhör herausfinden. Schaut heimlich auf eure Handys. Und lügt mich nicht an. Doch. Lügt. Die Verhandlung ist eröffnet!",
+  intro: "Ruhe im Saal! Hier spricht Richter Gnadenlos. So läuft das. Einer von euch wird angeklagt. Ob er es wirklich war, weiß nur er selbst. Und ein Insider unter den Geschworenen. Erst erzählt der Angeklagte seine Version. Dann stellt ihr eure Fragen, und er muss jede einzeln beantworten. Am Ende stimmt ihr ab, ich fälle das Urteil, und dann kommt die Wahrheit ans Licht. Oben auf eurem Handy steht immer, wer gerade dran ist. Wenn es gelb blinkt, bist du dran. Die Verhandlung ist eröffnet!",
   titel: ["Die goldene Lügenzunge", "Stammkunde der Justiz", "Der Unbestechliche", "Der ewige Verdächtige", "Anwalt des Teufels", "Moralischer Totalschaden", "Unschuldslamm mit Vorstrafen", "Der Pokerface-Kriminelle"]
 };

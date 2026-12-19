@@ -194,3 +194,23 @@ details.secret h2,details.card h2{margin:10px 0 6px}
 @keyframes kb{from{transform:scale(1)}to{transform:scale(1.07) translate(-1%,-1%)}}
 .stage .say,.stage .kicker,.stage h1,.stage h2,.meter{text-shadow:0 2px 12px #000,0 0 3px #000}
 .panel .say{text-shadow:none}
+.steps{display:inline-flex;gap:4px;margin-right:16px}
+.steps span{padding:4px 12px;border-radius:20px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.5);font-size:15px}
+.steps span.past{color:rgba(255,255,255,.8)}
+.steps span.on{background:var(--gold);color:var(--cardink)}
+.turn{color:var(--gold);font-size:16px}
+.topbar{gap:12px}
+.kick{display:flex;flex-direction:column;align-items:center;gap:4px}
+.kick .kb{min-height:30px;padding:4px 10px;font-size:12px;border-width:1px}
+.pbar{display:grid;gap:8px}
+.psteps{display:flex;gap:3px}
+.psteps span{flex:1;text-align:center;font-size:11px;padding:4px 0;border-radius:10px;background:rgba(255,255,255,.08);color:rgba(255,255,255,.5)}
+.psteps span.on{background:var(--gold);color:var(--cardink);font-weight:800}
+.psteps span.past{color:rgba(255,255,255,.85)}
+.pturn{text-align:center;font-weight:800;padding:10px;border-radius:12px;background:rgba(0,0,0,.35)}
+.pturn.me{background:var(--gold);color:var(--cardink);font-family:Anton,sans-serif;font-weight:400;font-size:28px;letter-spacing:1px;animation:pulse .7s infinite alternate}
+.defs.small2 .mug.big{width:clamp(110px,10vw,170px)}
+.defs.small2 .mug.big .ph{font-size:64px}
+.howto{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.howto div{background:rgba(0,0,0,.5);border-left:6px solid var(--gold);border-radius:12px;padding:14px 18px;font-size:clamp(15px,1.3vw,21px);font-weight:600}
+.howto b{display:block;font-family:Anton,sans-serif;font-weight:400;color:var(--gold);font-size:1.4em}

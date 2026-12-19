@@ -184,3 +184,13 @@ details.secret h2,details.card h2{margin:10px 0 6px}
 .stage .timer{font-size:clamp(48px,5.5vw,96px)}
 .jury .mug{width:clamp(80px,7.5vw,120px)}
 .qsmall{max-height:26vh;overflow:hidden}
+/* Bilder als lebendige Kulisse */
+.tv{background-image:none;background-color:var(--deep)}
+.tv::before{content:"";position:absolute;inset:-3%;z-index:0;
+  background-image:linear-gradient(90deg,rgba(15,0,4,.72) 0%,rgba(15,0,4,.25) 30%,rgba(15,0,4,.45) 48%,rgba(15,0,4,.62) 100%),var(--bgimg,radial-gradient(ellipse at 50% 0%,#a3172b,#3d0710 70%));
+  background-size:cover;background-position:center;animation:kb 40s ease-in-out infinite alternate;transition:background-image .6s}
+.topbar,.bench,.stage{position:relative;z-index:1}
+.tv::after{z-index:0}
+@keyframes kb{from{transform:scale(1)}to{transform:scale(1.07) translate(-1%,-1%)}}
+.stage .say,.stage .kicker,.stage h1,.stage h2,.meter{text-shadow:0 2px 12px #000,0 0 3px #000}
+.panel .say{text-shadow:none}

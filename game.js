@@ -43,7 +43,7 @@ function hostMain() {
   function newState() {
     const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";
     let code = ""; for (let i = 0; i < 4; i++) code += L[Math.floor(Math.random() * L.length)];
-    return { code, b: 0, phase: "lobby", round: 0, total: 4, players: {}, order: [], rd: null, used: [], nextDef: null, charges: [], history: [], voice: true, voiceName: "", lastPts: {}, final: null };
+    return { code, b: 0, phase: "lobby", round: 0, total: 3, players: {}, order: [], rd: null, usedCases: [], defOrder: [], hate: null, love: null, charges: [], history: [], voice: true, voiceName: "", lastPts: {}, final: null };
   }
   if (!S || !S.code) S = newState();
 
@@ -139,16 +139,19 @@ function hostMain() {
   const T = () => PREFIX + S.code;
   function publicState() {
     const rd = S.rd || {};
+    const c = rd.c || {};
     const o = {
-      v: 1, phase: S.phase, round: S.round, total: S.total, code: S.code,
+      v: 2, phase: S.phase, round: S.round, total: S.total, code: S.code,
       players: S.order.map(pid => ({ pid, name: S.players[pid].name, score: S.players[pid].score })),
-      defs: rd.defs || [], charge: rd.charge || "", twist: rd.twist || "", twistName: rd.twist ? C.twists[rd.twist].name : "",
-      submitted: Object.keys(rd.texts || {}), voted: Object.keys(rd.votes || {}),
+      defs: rd.def ? [rd.def] : [], fall: c.fall || "", para: c.para || "", indizien: c.indizien || [], neu: rd.newClue || "",
+      asker: rd.asker || null, qopts: rd.asker ? rd.qopts : [], question: rd.question || "", answered: !!rd.answer, pleaDone: !!rd.plea,
+      voted: Object.keys(rd.votes || {}),
       left: live && live.end ? Math.max(0, live.end - Date.now()) : 0,
       lastPts: S.lastPts || {}
     };
-    if (S.phase === "vote") o.options = (rd.statements || []).map(s => ({ sid: s.sid, text: s.text }));
-    if (rd.verdict && ["verdict", "reveal", "scores"].includes(S.phase)) o.verdict = { guilty: rd.verdict.guilty, strafe: rd.verdict.strafe };
+    if (rd.def && S.phase === "vote") o.jurors = S.order.filter(p => p !== rd.def);
+    if (rd.result && ["verdict", "truth", "scores"].includes(S.phase)) o.result = { convicted: rd.result.convicted, strafe: rd.result.strafe };
+    if (rd.result && ["truth", "scores"].includes(S.phase)) { o.result.truth = rd.guilty; o.result.insider = rd.insider; o.result.punished = rd.result.punished; }
     if (S.phase === "final" && S.final) o.final = S.final;
     return o;
   }
@@ -160,19 +163,31 @@ function hostMain() {
     let m; try { m = JSON.parse(buf.toString()); } catch (e) { return; }
     if (!m || typeof m.pid !== "string") return;
     const pid = m.pid.slice(0, 40);
+    const rd = S.rd;
     if (m.t === "join") {
       const name = String(m.name || "").trim().slice(0, 16) || "Namenlos";
+      const photo = typeof m.photo === "string" && m.photo.startsWith("data:image/") && m.photo.length < 120000 ? m.photo : "";
       const p = S.players[pid];
-      if (p) { p.name = name; if (m.photo) p.photo = m.photo; }
-      else { if (S.order.length >= 12) return; S.players[pid] = { pid, name, photo: typeof m.photo === "string" && m.photo.startsWith("data:image/") && m.photo.length < 120000 ? m.photo : "", score: 0 }; S.order.push(pid); blip(); }
+      if (p) { p.name = name; if (photo) p.photo = photo; }
+      else { if (S.order.length >= 12) return; S.players[pid] = { pid, name, photo, score: 0 }; S.order.push(pid); blip(); }
       refreshStage(); broadcast();
-    } else if (m.t === "text" && S.phase === "write" && S.rd && m.round === S.round && S.players[pid]) {
-      S.rd.texts[pid] = String(m.text || "").trim().slice(0, 400) || "...";
+      if (rd && rd.roles && rd.roles[pid]) sendPrivate(pid, rd.roles[pid]);
+    } else if (m.t === "q" && S.phase === "interro" && rd && m.round === S.round && rd.asker === pid && !rd.question) {
+      rd.question = String(m.text || "").trim().slice(0, 240) || rd.qopts[0];
+      blip(); broadcast();
+    } else if (m.t === "a" && S.phase === "answer" && rd && m.round === S.round && rd.def === pid && !rd.answer) {
+      rd.answer = String(m.text || "").trim().slice(0, 300) || "...";
+      blip(); broadcast();
+    } else if (m.t === "plea" && S.phase === "plea" && rd && m.round === S.round && rd.def === pid && !rd.plea) {
+      rd.plea = String(m.text || "").trim().slice(0, 400) || "...";
+      blip(); broadcast();
+    } else if (m.t === "vote" && S.phase === "vote" && rd && m.round === S.round && S.players[pid]) {
+      rd.votes[pid] = { g: typeof m.g === "boolean" ? m.g : null, ins: typeof m.ins === "string" ? m.ins : null, why: String(m.why || "").trim().slice(0, 140) };
       blip(); updateLive(); broadcast();
-    } else if (m.t === "vote" && S.phase === "vote" && S.rd && m.round === S.round && S.players[pid]) {
-      S.rd.votes[pid] = { g: typeof m.g === "boolean" ? m.g : null, best: typeof m.best === "string" ? m.best : null };
-      blip(); updateLive(); broadcast();
-    } else if (m.t === "hello") broadcast();
+    } else if (m.t === "hello") {
+      broadcast();
+      if (rd && rd.roles && rd.roles[pid]) sendPrivate(pid, rd.roles[pid]);
+    }
   }
 
   async function connectAny() {
@@ -201,7 +216,7 @@ function hostMain() {
       <div class="row"><label for="voicesel">Stimme des Richters</label>
         <select id="voicesel"><option value="">Automatisch</option>${vs.map(v => `<option ${v.name === S.voiceName ? "selected" : ""}>${esc(v.name)}</option>`).join("")}<option value="__off">Stumm (nur Text)</option></select>
         <button id="voicetest" class="ghost">Stimme anhören</button></div>
-      <div class="row"><label for="rounds">Runden</label><select id="rounds">${[3, 4, 5, 6].map(n => `<option ${n === S.total ? "selected" : ""}>${n}</option>`).join("")}</select><div class="small">4 Runden sind etwa 15 bis 20 Minuten.</div></div>
+      <div class="row"><label for="rounds">Runden</label><select id="rounds">${[3, 4, 5, 6].map(n => `<option ${n === S.total ? "selected" : ""}>${n}</option>`).join("")}</select><div class="small">3 Runden sind etwa 20 Minuten.</div></div>
       <button id="open" style="font-size:22px;min-height:64px">${running ? "Spiel fortsetzen" : "Gerichtssaal öffnen"}</button>
       ${running ? `<button id="reset" class="ghost">Neues Spiel (alles löschen)</button>` : ""}
     </div>`;
@@ -247,17 +262,21 @@ function hostMain() {
     <path d="M200 330 L200 520" stroke="#2a2228" stroke-width="3"/>
     <g fill="#f4f0e6" stroke="#cfc6b4" stroke-width="3">${[150, 185, 220, 255, 290, 325].map((y, i) => `<circle cx="${100 - (i % 2) * 8}" cy="${y}" r="24"/><circle cx="${300 + (i % 2) * 8}" cy="${y}" r="24"/>`).join("")}</g>
     <path d="M168 312 L200 372 L232 312 Z" fill="#fff"/><rect x="186" y="330" width="28" height="62" rx="4" fill="#fff"/><path d="M186 362 h28" stroke="#ddd" stroke-width="3"/>
-    <ellipse cx="200" cy="205" rx="88" ry="102" fill="url(#sk)"/>
+    <ellipse class="face" cx="200" cy="205" rx="88" ry="102" fill="url(#sk)"/>
     <g fill="#f4f0e6" stroke="#cfc6b4" stroke-width="3">${[118, 146, 174, 200, 226, 254, 282].map((x, i) => `<circle cx="${x}" cy="${118 - Math.sin(i / 6 * Math.PI) * 22}" r="26"/>`).join("")}<circle cx="114" cy="150" r="22"/><circle cx="286" cy="150" r="22"/></g>
     <circle cx="150" cy="238" r="16" fill="#ff5a6a" opacity=".35"/><circle cx="250" cy="238" r="16" fill="#ff5a6a" opacity=".35"/>
-    <g class="eye"><ellipse cx="166" cy="198" rx="17" ry="13" fill="#fff"/><circle cx="169" cy="200" r="7.5" fill="#1c0306"/></g>
-    <g class="eye"><ellipse cx="234" cy="198" rx="17" ry="13" fill="#fff"/><circle cx="231" cy="200" r="7.5" fill="#1c0306"/></g>
+    <g class="eye"><ellipse cx="166" cy="198" rx="17" ry="13" fill="#fff"/><circle class="pupil" cx="169" cy="200" r="7.5" fill="#1c0306"/></g>
+    <g class="eye"><ellipse cx="234" cy="198" rx="17" ry="13" fill="#fff"/><circle class="pupil" cx="231" cy="200" r="7.5" fill="#1c0306"/></g>
     <path d="M146 206 q20 14 40 0 M214 206 q20 14 40 0" fill="none" stroke="#222" stroke-width="3"/>
     <path d="M186 206 h28" stroke="#222" stroke-width="3"/>
     <rect class="brow l" x="146" y="170" width="42" height="10" rx="5" fill="#6b5a48"/>
     <rect class="brow r" x="212" y="170" width="42" height="10" rx="5" fill="#6b5a48"/>
     <path d="M200 205 q-14 30 -4 36 q6 4 14 0" fill="none" stroke="#b86a48" stroke-width="4" stroke-linecap="round"/>
+    <path d="M246 168 l18 52 M250 182 l10 -4 M254 196 l10 -4 M258 210 l10 -4" stroke="#8a2a2a" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M140 262 q60 50 120 0 q-10 40 -60 44 q-50 -4 -60 -44z" fill="#3a2a22" opacity=".18"/>
     <ellipse class="mouth" cx="200" cy="268" rx="28" ry="11" fill="#5a0a14"/>
+    <g class="cigar"><rect x="214" y="262" width="58" height="11" rx="4" fill="#6b3a1a" transform="rotate(12 214 268)"/><rect x="266" y="272" width="8" height="11" rx="2" fill="#ff5a1a" transform="rotate(12 214 268)"/>
+      <circle class="smoke" cx="276" cy="270" r="7" fill="#ddd"/><circle class="smoke s2" cx="276" cy="270" r="7" fill="#ddd"/><circle class="smoke s3" cx="276" cy="270" r="7" fill="#ddd"/></g>
     <g class="gavel"><rect x="318" y="300" width="14" height="120" rx="6" fill="#8a5326" transform="rotate(-25 325 400)"/>
       <rect x="282" y="270" width="96" height="44" rx="10" fill="#5a3010" stroke="#3a1c08" stroke-width="3" transform="rotate(-25 325 400)"/>
       <circle cx="330" cy="405" r="22" fill="#ffd2b0"/></g>
@@ -298,6 +317,7 @@ function hostMain() {
     }
   }
 
+
   function addBot() {
     const nm = rnd(["Kevin", "Dennis", "Marco", "Sascha", "Timo", "Jens", "Basti", "Olli"]) + " (Bot)";
     const pid = "bot" + Math.random().toString(36).slice(2, 7);
@@ -305,32 +325,32 @@ function hostMain() {
   }
   function botAct() {
     const rd = S.rd; if (!rd) return;
-    S.order.filter(pid => S.players[pid].bot).forEach(pid => {
-      setTimeout(() => {
-        if (S.phase === "write" && rd === S.rd && !rd.texts[pid]) {
-          rd.texts[pid] = rd.defs.includes(pid) ? rnd(["Ich war das nicht, ich war auf Klo. Sechs Stunden.", "Euer Ehren, das war mein böser Zwilling.", "Ich bekenne mich schuldig, aber nur aus Langeweile."]) : rnd(["Ich hab alles gesehen, er hat dabei gestöhnt.", "Er hat mir danach 5 Euro gegeben, damit ich schweige.", "Ich kenne ihn seit 20 Jahren, das ist noch harmlos.", "Seine Mutter hat es mir erzählt. Im Bett."]);
-          updateLive(); broadcast();
-        } else if (S.phase === "vote" && rd === S.rd && !rd.votes[pid]) {
-          const opts = rd.statements.filter(s => s.pid !== pid);
-          rd.votes[pid] = { g: rd.defs.includes(pid) ? null : Math.random() < 0.6, best: opts.length ? rnd(opts).sid : null };
-          updateLive(); broadcast();
-        }
-      }, 2000 + Math.random() * 6000);
-    });
+    const bots = S.order.filter(pid => S.players[pid].bot);
+    const later = (f) => setTimeout(() => { if (S.rd === rd) { f(); broadcast(); } }, 2000 + Math.random() * 3000);
+    if (S.phase === "interro" && rd.asker && S.players[rd.asker].bot) later(() => { if (!rd.question && S.phase === "interro") rd.question = rnd(rd.qopts); });
+    if (S.phase === "answer" && S.players[rd.def].bot) later(() => { if (!rd.answer && S.phase === "answer") rd.answer = rnd(["Ich war zu der Zeit bei deiner Mutter.", "Euer Ehren, das war mein böser Zwilling.", "Kein Kommentar ohne meinen Anwalt.", "Ja. Nein. Vielleicht. Wiederholen Sie die Frage."]); });
+    if (S.phase === "plea" && S.players[rd.def].bot) later(() => { if (!rd.plea) rd.plea = "Ich bin unschuldig, so wahr ich hier betrunken sitze."; });
+    if (S.phase === "vote") bots.forEach(pid => setTimeout(() => {
+      if (S.phase !== "vote" || S.rd !== rd || rd.votes[pid]) return;
+      const jur = S.order.filter(p => p !== rd.def);
+      rd.votes[pid] = pid === rd.def ? { g: null, ins: rnd(jur), why: "" } : { g: pid === rd.insider ? rd.guilty : Math.random() < 0.5, ins: null, why: rnd(["", "Der lügt doch.", "Zu viele Details."]) };
+      updateLive(); broadcast();
+    }, 1500 + Math.random() * 5000));
   }
 
   function setPhase(ph) { S.phase = ph; broadcast(); }
-  function startLive(sec, doneFn) { live = { end: Date.now() + sec * 1000, doneFn }; }
+  function startLive(sec) { live = { end: Date.now() + sec * 1000 }; }
   function updateLive() {
     const tm = document.getElementById("tmr");
-    if (tm && live) { const s = Math.ceil(Math.max(0, live.end - Date.now()) / 1000); tm.textContent = s; tm.classList.toggle("low", s <= 10); }
+    if (tm && live) { const s = Math.ceil(Math.max(0, live.end - Date.now()) / 1000); tm.textContent = s; tm.classList.toggle("low", s <= 5); }
     const rd = S.rd; if (!rd) return;
     document.querySelectorAll("#stage .lineup .mug").forEach(el => {
-      const pid = el.dataset.pid; const ok = S.phase === "write" ? !!rd.texts[pid] : S.phase === "vote" ? !!rd.votes[pid] : false;
+      const ok = S.phase === "vote" && !!rd.votes[el.dataset.pid];
       el.classList.toggle("done", ok); el.classList.toggle("wait", !ok);
     });
   }
-  function waitPhase(sec, allDone) {
+  function waitPhase(sec, allDone, beep) {
+    allDone = allDone || (() => false);
     startLive(sec);
     return new Promise(res => {
       let fin = false;
@@ -341,63 +361,97 @@ function hostMain() {
         updateLive();
         const left = live ? live.end - Date.now() : 0;
         const s = Math.ceil(left / 1000);
-        if (s <= 5 && s !== lastTick && s > 0) { lastTick = s; blip(); }
-        if (left <= 0 || allDone()) setTimeout(done, allDone() ? 900 : 0);
+        if (beep !== false && s <= 5 && s !== lastTick && s > 0) { lastTick = s; blip(); }
+        if (left <= 0 || allDone()) setTimeout(done, allDone() ? 700 : 0);
       }, 250);
     });
   }
+  function flash() { document.body.insertAdjacentHTML("beforeend", `<div class="flash"></div>`); setTimeout(() => { const f = document.querySelector(".flash"); if (f) f.remove(); }, 600); }
 
-  /* ---------- KI-Teile mit Fallback ---------- */
-  function fill(t, defs) {
-    const others = S.order.filter(p => !defs.includes(p));
-    return t.replace(/\{A\}/g, names(defs)).replace(/\{B\}/g, () => others.length ? P(rnd(others)).name : "der Nachbar");
+  /* ---------- Fälle (KI mit Notfall-Fallback) ---------- */
+  function fillC(t, def) {
+    const others = S.order.filter(p => p !== def);
+    return String(t || "").replace(/\{A\}/g, P(def).name).replace(/\{B\}/g, () => others.length ? P(rnd(others)).name : "der Nachbar");
   }
-  async function makeCharge(defs) {
-    const ex = shuffle(C.anklagen).slice(0, 4).map(a => "- " + fill(a, defs)).join("\n");
+  function fallbackCase(def) {
+    const unused = C.faelle.filter(f => !S.usedCases.includes(f.fall));
+    const f = rnd(unused.length ? unused : C.faelle);
+    S.usedCases.push(f.fall);
+    const o = {};
+    Object.keys(f).forEach(k => o[k] = Array.isArray(f[k]) ? f[k].map(x => fillC(x, def)) : fillC(f[k], def));
+    o.para = rnd(C.paragraphen); o.ai = false;
+    return o;
+  }
+  async function makeCase(def) {
+    const ex = Object.assign({}, C.faelle[0]); ex.fragen = ex.fragen.slice(0, 3);
     try {
       const j = await AI.askJSON(`Spieler im Raum: ${S.order.map(p => P(p).name).join(", ")}.
-Angeklagt ${defs.length > 1 ? "sind gemeinsam" : "ist"}: ${names(defs)}.
-Erfinde eine NEUE absurde, schwarzhumorige, versaute Anklage in 1 bis 2 Sätzen, maximal 40 Wörter. Du darfst einen anderen Spieler aus dem Raum als Opfer oder Mittäter einbauen.
-Stil wie diese Beispiele, aber nicht kopieren:
-${ex}
-Bisherige Anklagen heute, nicht wiederholen: ${S.charges.join(" | ") || "keine"}
-Format: {"anklage":"...","paragraph":"erfundener Paragraph, z.B. § 69 Partystrafgesetzbuch"}`, 18000);
-      if (j.anklage && String(j.anklage).length > 15) return { charge: String(j.anklage).slice(0, 320), para: String(j.paragraph || rnd(C.paragraphen)).slice(0, 80), ai: true };
-    } catch (e) { console.warn("Anklage-KI:", e); }
-    const unused = C.anklagen.filter(a => !S.charges.includes(fill(a, defs)));
-    return { charge: fill(rnd(unused.length ? unused : C.anklagen), defs), para: rnd(C.paragraphen), ai: false };
-  }
-
-  async function makeVerdict(rd) {
-    const votesG = Object.values(rd.votes).filter(v => v.g === true).length;
-    const votesF = Object.values(rd.votes).filter(v => v.g === false).length;
-    const stmts = rd.statements.map(s => `${s.sid}: "${s.text}"`).join("\n") || "(keine Zeugenaussagen)";
-    const defs = rd.defs.map(d => `Verteidigung von ${P(d).name}: "${rd.texts[d] || "schweigt"}"`).join("\n");
-    try {
-      const j = await AI.askJSON(`Fall: ${rd.charge}
-Angeklagt: ${names(rd.defs)}
-Spieler im Raum: ${S.order.map(p => P(p).name).join(", ")}
-Twist dieser Runde: ${C.twists[rd.twist].name}.${rd.twist === "laune" ? " Du bist extrem schlecht gelaunt und urteilst besonders hart und gemein." : ""}
-Zeugenaussagen, anonym mit ID:
-${stmts}
-${defs}
-Abstimmung der Jury: ${votesG} schuldig, ${votesF} unschuldig.
-Aufgabe: Bewerte Witz, Dreistigkeit und Überzeugungskraft. Du entscheidest selbst, die Jury ist nur ein Hinweis. Eine brillante Verteidigung kann einen Freispruch holen, eine schwache macht alles schlimmer. Beziehe dich in der Begründung auf konkrete Aussagen.
-Format:
-{"schuldig":true,"begruendung":"2 bis 3 kurze, gnadenlos fiese Sätze, die den Angeklagten roasten","strafe":"absurde, peinliche Strafe für ${names(rd.defs)}, sofort im Wohnzimmer umsetzbar, max 25 Wörter, Trinken höchstens als Option","beste_aussage":"ID der witzigsten Zeugenaussage","kommentare":{"A":"Kommentar zur Aussage, max 12 Wörter"},"meineid":null}
-Für meineid: die ID einer Aussage, die so dreist gelogen ist, dass ihr Verfasser selbst angeklagt wird, sonst null. Nicht dieselbe wie beste_aussage. Gib für jede ID einen Kommentar.`, 32000);
-      if (typeof j.schuldig !== "boolean" || !j.begruendung) throw new Error("unvollständig");
-      const ids = rd.statements.map(s => s.sid);
+Angeklagt ist: ${P(def).name}.
+Erfinde einen NEUEN, völlig absurden Kriminalfall gegen ${P(def).name} für ein Gerichts-Partyspiel: schwarzer Humor, versaut, unter der Gürtellinie. Ob er schuldig ist, wird danach zufällig entschieden. Beide Versionen müssen also plausibel und lustig sein. Du darfst andere Spieler aus dem Raum einbauen.${mood()}
+Beispiel nur für das Format, nicht kopieren: ${JSON.stringify(ex)}
+Bisherige Fälle heute, nicht wiederholen: ${S.charges.join(" | ") || "keine"}
+Felder:
+fall: die Anklage, 1 bis 2 Sätze, max 40 Wörter
+paragraph: erfundener Paragraph, z.B. § 69 Partystrafgesetzbuch
+indizien: genau 3 kurze, witzige Indizien vom Tatort, je max 14 Wörter
+fragen: genau 8 fiese, konkrete Fragen, die Geschworene dem Angeklagten laut stellen, je max 14 Wörter, die auf Details zielen, bei denen ein Lügner ins Schwimmen kommt
+schuldig: was wirklich geschah, falls er schuldig ist, 2 bis 3 Sätze mit konkreten geheimen Details
+unschuldig: was wirklich geschah, falls er unschuldig ist, wer oder was es wirklich war, 2 bis 3 Sätze
+alibi: ein wahres Detail für den unschuldigen Angeklagten, 1 Satz in Du-Form
+beweis_schuldig: ein neues Beweisstück, das auf Schuld deutet, 1 Satz
+beweis_unschuldig: ein neues Beweisstück, das entlastet, 1 Satz`, 30000);
+      const ok = j && j.fall && Array.isArray(j.indizien) && j.indizien.length >= 2 && Array.isArray(j.fragen) && j.fragen.length >= 4 && j.schuldig && j.unschuldig;
+      if (!ok) throw new Error("Fall unvollständig");
+      const s = (x, n) => String(x || "").slice(0, n);
       return {
-        guilty: j.schuldig, reason: String(j.begruendung).slice(0, 500), strafe: String(j.strafe || fill(rnd(C.strafen), rd.defs)).slice(0, 240),
-        best: ids.includes(j.beste_aussage) ? j.beste_aussage : null,
-        comments: j.kommentare && typeof j.kommentare === "object" ? j.kommentare : {},
-        meineid: ids.includes(j.meineid) && j.meineid !== j.beste_aussage ? j.meineid : null, ai: true
+        fall: s(j.fall, 320), para: s(j.paragraph || rnd(C.paragraphen), 80),
+        indizien: j.indizien.slice(0, 3).map(x => s(x, 140)), fragen: j.fragen.slice(0, 10).map(x => s(x, 160)),
+        schuldig: s(j.schuldig, 500), unschuldig: s(j.unschuldig, 500), alibi: s(j.alibi, 200),
+        beweis_schuldig: s(j.beweis_schuldig || "Ein Zeuge hat den Angeklagten am Tatort gesehen. Nackt.", 220),
+        beweis_unschuldig: s(j.beweis_unschuldig || "Eine Überwachungskamera zeigt den Angeklagten zur Tatzeit woanders.", 220), ai: true
+      };
+    } catch (e) { console.warn("Fall-KI:", e); }
+    return fallbackCase(def);
+  }
+  function prefetch(r) {
+    const def = S.defOrder[(r - 1) % S.defOrder.length];
+    if (!prefetchCache[r]) prefetchCache[r] = { def, p: makeCase(def) };
+    return prefetchCache[r];
+  }
+  let prefetchCache = {};
+
+  async function makeVerdict(rd, gv, fv, jurors) {
+    const prot = rd.transcript.map((t, i) => `Frage ${i + 1} von ${t.asker}: ${t.q}\nAntwort: ${t.a}`).join("\n");
+    const why = jurors.filter(p => rd.votes[p]).map(p => `${P(p).name}: ${rd.votes[p].g === true ? "schuldig" : rd.votes[p].g === false ? "unschuldig" : "enthalten"}${rd.votes[p].why ? " (" + rd.votes[p].why + ")" : ""}`).join("; ");
+    const askerNames = rd.transcript.map(t => t.asker);
+    try {
+      const j = await AI.askJSON(`Fall: ${rd.c.fall}
+Indizien: ${rd.c.indizien.join("; ")}${rd.newClue ? "; neues Beweisstück: " + rd.newClue + " (könnte gefälscht sein)" : ""}
+Angeklagt: ${P(rd.def).name}. Spieler im Raum: ${S.order.map(p => P(p).name).join(", ")}.
+Protokoll des Kreuzverhörs:
+${prot || "(kein Verhör)"}
+Schlussplädoyer: ${rd.plea || "(keins)"}
+Abstimmung der Geschworenen: ${gv} schuldig, ${fv} unschuldig. Stimmen: ${why || "keine"}
+Du bist der Richter und entscheidest selbst, ob der Angeklagte verurteilt wird. Du weißt NICHT, ob er es wirklich war. Bewerte: Wie überzeugend und konsistent hat er sich rausgeredet? Haben die Verhörer ihn in Widersprüche gebracht? Die Jury ist ein starker Hinweis, aber du darfst abweichen, wenn das Verhör eindeutig ist.${mood()} Deine persönlichen Vorlieben dürfen dein Urteil und den besten Verhörer ruhig ein bisschen beeinflussen.
+Format: {"schuldig":true,"begruendung":"2 bis 3 kurze, gnadenlos fiese Sätze, die sich auf konkrete Antworten beziehen","luegen_note":7,"bester_verhoerer":"Name eines Verhörers oder null","verhoer_kommentar":"warum, max 12 Wörter","strafe":"absurde, peinliche Strafe, sofort im Wohnzimmer umsetzbar, max 25 Wörter, beginnt exakt mit {X}, Trinken höchstens als Option"}
+luegen_note: 1 bis 10, wie gut der Angeklagte gelogen oder sich verteidigt hat.`, 30000);
+      if (typeof j.schuldig !== "boolean" || !j.begruendung) throw new Error("unvollständig");
+      const bestPid = S.order.find(p => P(p).name === j.bester_verhoerer && askerNames.includes(P(p).name)) || null;
+      return {
+        convicted: j.schuldig, reason: String(j.begruendung).slice(0, 500), lie: Math.max(1, Math.min(10, parseInt(j.luegen_note, 10) || 0)) || null,
+        best: bestPid, bestWhy: String(j.verhoer_kommentar || "").slice(0, 160),
+        strafe: String(j.strafe && String(j.strafe).includes("{X}") ? j.strafe : rnd(C.strafen)).slice(0, 240), ai: true
       };
     } catch (e) { console.warn("Urteil-KI:", e); }
-    let guilty = votesG > votesF || (votesG === votesF && (rd.twist === "laune" || Math.random() < 0.5));
-    const comments = {}; const pool = shuffle(C.kommentare); rd.statements.forEach((s, i) => comments[s.sid] = pool[i % pool.length]);
-    return { guilty, reason: rnd(guilty ? C.schuldig : C.freispruch), strafe: fill(rnd(C.strafen), rd.defs), best: null, comments, meineid: null, ai: false };
+    const convicted = gv === fv ? Math.random() < 0.5 : gv > fv;
+    return { convicted, reason: rnd(convicted ? C.urteile_schuldig : C.urteile_frei), lie: null, best: null, bestWhy: "", strafe: rnd(C.strafen), ai: false };
+  }
+
+  function mood() {
+    let t = "";
+    if (S.hate && S.players[S.hate]) t += ` Du kannst ${P(S.hate).name} persönlich nicht ausstehen, ohne Grund. Stichel gegen ihn, wann immer er vorkommt, auch wenn er nicht angeklagt ist.`;
+    if (S.love && S.players[S.love]) t += ` ${P(S.love).name} ist dein absoluter Liebling, du schleimst peinlich bei ihm, egal wie schlecht er ist.`;
+    return t;
   }
 
   /* ---------- Spielablauf ---------- */
@@ -405,176 +459,223 @@ Für meineid: die ID einer Aussage, die so dreist gelogen ist, dass ihr Verfasse
   async function runGame() {
     if (running) return; running = true;
     if (S.round === 0) {
-      S.order.forEach(p => S.players[p].score = 0); S.used = []; S.charges = []; S.history = [];
+      S.order.forEach(p => S.players[p].score = 0); S.charges = []; S.history = []; S.usedCases = [];
+      S.defOrder = shuffle(S.order); prefetchCache = {};
+      const sh = shuffle(S.order); S.hate = sh[0]; S.love = S.order.length >= 3 ? sh[1] : null;
+      prefetch(1);
       setPhase("intro");
-      stage().innerHTML = `<div class="kicker">Die Verhandlung beginnt</div><h1>Ruhe<br>im Saal!</h1><div class="lineup">${S.order.map(p => mugHTML(P(p))).join("")}</div>`;
+      stage().innerHTML = `<div class="kicker">Die Verhandlung beginnt</div><h1>Ruhe<br>im Saal!</h1><div class="lineup">${S.order.map(p => mugHTML(P(p))).join("")}</div>
+        <div class="panel"><div class="say" style="font-size:clamp(18px,1.6vw,26px)">Einer ist angeklagt und weiß als Einziger, ob er es war. Ein Geschworener ist heimlich Insider. Alle anderen finden es im Kreuzverhör heraus.</div></div>`;
       gavel(3); sting(); setAngry(true);
       await wait(900);
       await speak(C.intro);
       setAngry(false);
     }
+    if (!S.defOrder || !S.defOrder.length) S.defOrder = shuffle(S.order);
+    S.order.forEach(p => { if (!S.defOrder.includes(p)) S.defOrder.push(p); });
     while (S.round < S.total) { await playRound(); }
     await finale();
     running = false;
   }
 
-  function chooseDefs(last) {
-    const ids = S.order.slice();
-    if (last && ids.length >= 4) {
-      const sorted = shuffle(ids).sort((a, b) => P(b).score - P(a).score);
-      return { defs: sorted.slice(0, 2), twist: "sammelklage" };
-    }
-    let twist = S.round === 1 ? "normal" : rnd(["bestochen", "doppelt", "laune", "bestochen", "normal"]);
-    let d = null;
-    if (S.nextDef && ids.includes(S.nextDef)) d = S.nextDef;
-    else {
-      const fresh = ids.filter(p => !S.used.includes(p));
-      const lastDefs = S.history.length ? S.history[S.history.length - 1].defs : [];
-      d = rnd(fresh.length ? fresh : ids.filter(p => !lastDefs.includes(p)).length ? ids.filter(p => !lastDefs.includes(p)) : ids);
-    }
-    return { defs: [d], twist };
-  }
-
   async function playRound() {
     S.round++;
-    const last = S.round === S.total;
-    let { defs, twist } = chooseDefs(last);
-    S.nextDef = null;
-    defs.forEach(d => S.used.push(d));
-    const witnesses = S.order.filter(p => !defs.includes(p));
-    let bribed = null;
-    if (twist === "bestochen") { if (witnesses.length >= 2) bribed = rnd(witnesses); else twist = "normal"; }
+    const pf = prefetch(S.round);
+    const def = S.order.includes(pf.def) ? pf.def : rnd(S.order);
+    const jurors = S.order.filter(p => p !== def);
+    const insider = jurors.length >= 3 ? rnd(jurors) : null;
+    const guilty = Math.random() < 0.55;
+    const rd = S.rd = { r: S.round, def, insider, guilty, c: null, votes: {}, asker: null, qopts: [], question: "", newClue: "", result: null, roles: {} };
 
     // Aufruf
-    S.rd = { r: S.round, defs, twist, bribed, charge: "", para: "", texts: {}, votes: {}, statements: [], verdict: null };
     setPhase("call");
     document.getElementById("rinfo").textContent = `Runde ${S.round} von ${S.total}`;
     stage().innerHTML = `<div class="kicker">Runde ${S.round} von ${S.total}</div><h1>Der nächste Fall<br>wird aufgerufen<span class="dots"></span></h1>`;
     drumroll(true);
-    const [ch] = await Promise.all([makeCharge(defs), sleep(2500)]);
+    const [c] = await Promise.all([pf.def === def ? pf.p : makeCase(def), sleep(2500)]);
     drumroll(false);
-    S.rd.charge = ch.charge; S.rd.para = ch.para; S.charges.push(ch.charge);
+    rd.c = c; S.charges.push(c.fall);
+    if (S.round < S.total) prefetch(S.round + 1);
+
+    // Rollen verschicken
+    const defName = P(def).name;
+    S.order.forEach(p => {
+      let role = { round: S.round, role: "jury", defName };
+      if (p === def) role = { round: S.round, role: "def", guilty, story: guilty ? c.schuldig : "", alibi: guilty ? "" : c.alibi, defName };
+      else if (p === insider) role = { round: S.round, role: "insider", guilty, story: guilty ? c.schuldig : c.unschuldig, defName };
+      rd.roles[p] = role; sendPrivate(p, role);
+    });
 
     // Anklage
     setPhase("charge");
-    document.body.insertAdjacentHTML("beforeend", `<div class="flash"></div>`); setTimeout(() => document.querySelector(".flash")?.remove(), 600);
-    gavel(2); sting();
-    stage().innerHTML = `<div class="kicker">Anklage gemäß ${esc(S.rd.para)}</div>
-      <div class="defs">${defs.map(d => mugHTML(P(d), "big")).join("")}<h1 style="color:var(--gold)">ANGE&shy;KLAGT</h1></div>
-      <div class="panel"><div class="say">${esc(S.rd.charge)}</div></div>
-      ${twist !== "normal" ? `<div><span class="twist">${esc(C.twists[twist].name)}</span> <span class="say" style="font-size:clamp(16px,1.5vw,24px)">${esc(C.twists[twist].text)}</span></div>` : ""}`;
-    await speak(`Angeklagt ${defs.length > 1 ? "sind" : "ist"} ${names(defs)}. ${S.rd.charge}`);
-    if (twist !== "normal") { setAngry(true); await speak(C.twists[twist].name + "! " + C.twists[twist].text); setAngry(false); }
+    flash(); gavel(2); sting();
+    stage().innerHTML = `<div class="kicker">Anklage gemäß ${esc(c.para)}</div>
+      <div class="defs">${mugHTML(P(def), "big")}<h1 style="color:var(--gold)">ANGE&shy;KLAGT</h1></div>
+      <div class="panel"><div class="say">${esc(c.fall)}</div></div>
+      <div class="indiz">${c.indizien.map((x, i) => `<div><b>Indiz ${i + 1}</b>${esc(x)}</div>`).join("")}</div>`;
+    await speak(`Angeklagt ist ${defName}. ${c.fall} Die Indizien. ${c.indizien.join(". ")}.`);
 
-    // Schreiben
-    S.order.forEach(p => sendPrivate(p, { round: S.round, bribed: p === bribed }));
-    setPhase("write");
-    const wsec = 90;
-    stage().innerHTML = `<div class="kicker">Zeugen: belastet ${esc(names(defs))}. Angeklagte: verteidigt euch.</div>
-      <div style="display:flex;gap:30px;align-items:center"><div class="timer" id="tmr">${wsec}</div><h2>Schreibt jetzt<br>auf euren Handys!</h2></div>
-      <div class="panel"><div class="say" style="font-size:clamp(18px,1.6vw,28px)">${esc(S.rd.charge)}</div></div>
-      <div class="lineup">${S.order.map(p => mugHTML(P(p), "wait")).join("")}</div>`;
-    broadcast(); botAct();
-    await waitPhase(wsec, () => S.order.every(p => S.rd.texts[p]));
+    // Rollen ansehen
+    setPhase("roles");
+    stage().innerHTML = `<div class="kicker">Geheime Rollen</div><h1>Schaut heimlich<br>auf eure Handys.</h1>
+      <div class="roles"><div><b>${esc(defName)}</b> weiß, ob er es war.</div><div><b>Ein Insider</b> unter euch kennt die Wahrheit.</div><div><b>Alle anderen</b> müssen es herausfinden.</div></div>
+      <div style="display:flex;gap:30px;align-items:center"><div class="timer" id="tmr">15</div></div>`;
+    speak("Schaut jetzt heimlich auf eure Handys. Und lasst euch nicht in die Karten gucken.");
+    await waitPhase(15, null, false);
 
-    // Verhandlung
-    const rd = S.rd;
-    rd.statements = shuffle(witnesses.filter(p => rd.texts[p])).map((p, i) => ({ sid: "ABCDEFGHIJKL"[i], pid: p, text: rd.texts[p] }));
-    setPhase("hearing");
-    gavel(1);
-    stage().innerHTML = `<div class="kicker">Die Beweisaufnahme</div><h1>Die Zeugen<br>haben das Wort.</h1>`;
-    await speak(rd.statements.length ? "Die Beweisaufnahme. Wir hören die Zeugen." : "Kein einziger Zeuge hat etwas gesagt. Feiglinge, alle miteinander.");
-    for (const s of rd.statements) {
-      stage().innerHTML = `<div class="kicker">Zeugenaussage gegen ${esc(names(defs))}</div><div class="ev" style="color:var(--gold);font-size:clamp(30px,3vw,52px)">Beweisstück ${s.sid}</div>
-        <div class="panel"><div class="say">${esc(s.text)}</div></div>`;
-      await speak(`Beweisstück ${s.sid}. ${s.text}`);
-      await wait(900);
-    }
-    for (const d of defs) {
-      setAngry(true);
-      stage().innerHTML = `<div class="kicker">Das letzte Wort</div><div class="defs">${mugHTML(P(d), "big")}<h2>Die Verteidigung</h2></div>
-        <div class="panel"><div class="say">${esc(rd.texts[d] || "Der Angeklagte schweigt. Das Gericht wertet das als Geständnis.")}</div></div>`;
-      await speak(`${P(d).name} sagt zu seiner Verteidigung: ${rd.texts[d] || "nichts. Der Angeklagte schweigt."}`);
+    // Kreuzverhör
+    const n = Math.min(jurors.length, 3);
+    const off = ((S.round - 1) * n) % jurors.length;
+    const askers = jurors.slice(off).concat(jurors.slice(0, off)).slice(0, n);
+    let pool = shuffle(c.fragen);
+    rd.transcript = [];
+    for (let i = 0; i < askers.length; i++) {
+      if (i === 1 && n >= 2) await newEvidence(rd);
+      const asker = askers[i];
+      if (pool.length < 3) pool = pool.concat(shuffle(c.fragen));
+      rd.asker = asker; rd.question = ""; rd.answer = ""; rd.qopts = pool.splice(0, 3);
+      setPhase("interro");
+      const head = `<div class="kicker">Kreuzverhör · Frage ${i + 1} von ${n}</div>
+        <div class="defs">${mugHTML(P(asker), "big")}<h2 style="color:var(--gold)">verhört</h2>${mugHTML(P(def), "big")}</div>`;
+      stage().innerHTML = head + `<div class="panel"><div class="say">${esc(P(asker).name)} schreibt eine Frage<span class="dots"></span></div></div><div class="timer" id="tmr">45</div>`;
+      botAct();
+      setAngry(asker === S.hate);
+      speak(asker === S.hate ? rnd([`Ausgerechnet ${P(asker).name}. Na los, aber mach schnell, du nervst mich jetzt schon.`, `${P(asker).name}. Seufz. Wer hat dich eigentlich eingeladen? Deine Frage.`, `Oh nein, ${P(asker).name}. Ich hasse diesen Mann. Frag schon.`])
+        : asker === S.love ? rnd([`Mein Lieblingsgeschworener, ${P(asker).name}! Bitte, die Bühne gehört dir.`, `Ah, ${P(asker).name}, der einzige vernünftige Mensch hier. Ihre Frage, mein Bester.`])
+        : `${P(asker).name}, Ihre Frage an den Angeklagten.`).then(() => setAngry(false));
+      await waitPhase(45, () => !!rd.question, false);
+      if (!rd.question) rd.question = rd.qopts[0];
+      setPhase("answer");
+      stage().innerHTML = head + `<div class="panel"><div class="ev">Frage von ${esc(P(asker).name)}</div><div class="say">${esc(rd.question)}</div></div>
+        <div class="say" id="ans" style="color:var(--gold)">${esc(defName)} antwortet<span class="dots"></span></div><div class="timer" id="tmr">50</div>`;
+      await speak(rd.question);
+      botAct();
+      await waitPhase(50, () => !!rd.answer, false);
+      const ans = rd.answer || "";
+      rd.transcript.push({ asker: P(asker).name, q: rd.question, a: ans || "(schweigt)" });
+      const ae = document.getElementById("ans");
+      if (ae) { ae.textContent = ans ? `${defName}: ${ans}` : `${defName} schweigt. Das Gericht notiert das.`; ae.style.color = "var(--ink)"; }
+      const tm = document.getElementById("tmr"); if (tm) tm.remove();
+      setAngry(!ans);
+      await speak(ans ? `${defName} antwortet: ${ans}` : `Der Angeklagte schweigt. Sehr verdächtig.`);
       setAngry(false);
-      await wait(700);
+      await wait(1200);
     }
+    rd.asker = null; rd.qopts = []; rd.question = ""; rd.answer = "";
+
+    // Schlussplädoyer
+    setPhase("plea");
+    rd.plea = "";
+    stage().innerHTML = `<div class="kicker">Das letzte Wort</div><div class="defs">${mugHTML(P(def), "big")}<h1>Schluss&shy;plädoyer</h1></div>
+      <div class="say" id="pl">${esc(defName)} schreibt sein Schlussplädoyer<span class="dots"></span></div><div class="timer" id="tmr">60</div>`;
+    speak(`${defName}, Ihr Schlussplädoyer. Überzeugen Sie das Gericht.`);
+    botAct();
+    await waitPhase(60, () => !!rd.plea, false);
+    const pe = document.getElementById("pl"); if (pe) pe.textContent = rd.plea || "Der Angeklagte verzichtet auf ein Plädoyer.";
+    const tm2 = document.getElementById("tmr"); if (tm2) tm2.remove();
+    await speak(rd.plea ? `${defName} sagt: ${rd.plea}` : "Kein Plädoyer. Mutig. Oder dumm.");
 
     // Abstimmung
     setPhase("vote");
-    const vsec = 45;
-    stage().innerHTML = `<div class="kicker">Die Jury stimmt ab</div>
-      <div style="display:flex;gap:30px;align-items:center"><div class="timer" id="tmr">${vsec}</div><h2>Schuldig oder nicht?<br>Und welche Aussage war die beste?</h2></div>
+    stage().innerHTML = `<div class="kicker">Die Geschworenen stimmen ab</div>
+      <div style="display:flex;gap:30px;align-items:center"><div class="timer" id="tmr">40</div><h2>War es ${esc(defName)}?<br>Schuldig oder unschuldig?</h2></div>
+      <div class="say" style="font-size:clamp(16px,1.4vw,22px)">${esc(defName)} tippt währenddessen, wer der Insider ist.</div>
       <div class="lineup">${S.order.map(p => mugHTML(P(p), "wait")).join("")}</div>`;
     broadcast(); botAct();
-    speak("Die Jury stimmt jetzt ab. Schuldig oder unschuldig. Und welche Aussage war die beste.");
-    await waitPhase(vsec, () => S.order.every(p => rd.votes[p]));
+    speak("Die Geschworenen stimmen jetzt ab. Wer will, schreibt eine Begründung dazu.");
+    await waitPhase(40, () => S.order.every(p => rd.votes[p]));
 
-    // Beratung
+    const gv = jurors.filter(p => rd.votes[p] && rd.votes[p].g === true).length;
+    const fv = jurors.filter(p => rd.votes[p] && rd.votes[p].g === false).length;
+
+    // Beratung: KI bewertet das Verhör und entscheidet
     setPhase("deliberate");
-    stage().innerHTML = `<div class="kicker">Die Jury hat gesprochen</div><h1>Der Richter<br>berät sich<span class="dots"></span></h1><div class="say">Er bewertet jede einzelne Aussage. Gnadenlos.</div>`;
+    stage().innerHTML = `<div class="kicker">Jury: ${gv} schuldig, ${fv} unschuldig</div><h1>Der Richter<br>liest das Protokoll<span class="dots"></span></h1><div class="say">Er bewertet jede Frage und jede Ausrede. Gnadenlos.</div>`;
     drumroll(true);
-    const [v] = await Promise.all([makeVerdict(rd), sleep(4000)]);
+    const [v] = await Promise.all([makeVerdict(rd, gv, fv, jurors), sleep(3500)]);
     drumroll(false);
-    rd.verdict = v;
+    const convicted = v.convicted;
 
     // Punkte
-    const mult = rd.twist === "doppelt" ? 2 : 1;
     const pts = {}; S.order.forEach(p => pts[p] = 0);
-    const voteCount = {}; Object.values(rd.votes).forEach(x => { if (x.best) voteCount[x.best] = (voteCount[x.best] || 0) + 1; });
-    if (!v.best && rd.statements.length) {
-      const max = Math.max(0, ...Object.values(voteCount));
-      const top = rd.statements.filter(s => (voteCount[s.sid] || 0) === max && max > 0);
-      v.best = top.length ? rnd(top).sid : null;
-    }
-    rd.statements.forEach(s => { pts[s.pid] += (voteCount[s.sid] || 0); if (s.sid === v.best) pts[s.pid] += 3; if (s.sid === v.meineid) pts[s.pid] -= 2; });
-    Object.entries(rd.votes).forEach(([p, x]) => { if (x.g === v.guilty && pts[p] != null) pts[p] += 1; });
-    if (!v.guilty) defs.forEach(d => pts[d] += 3);
-    if (bribed && !v.guilty) pts[bribed] += 3;
-    Object.keys(pts).forEach(p => { pts[p] *= mult; if (S.players[p]) S.players[p].score += pts[p]; });
+    jurors.forEach(p => { if (rd.votes[p] && rd.votes[p].g === guilty) pts[p] += 1; });
+    if (v.best && pts[v.best] != null && v.best !== def) pts[v.best] += 2;
+    if (!convicted) pts[def] += guilty ? 5 : 3;
+    const guess = rd.votes[def] ? rd.votes[def].ins : null;
+    const unmasked = insider && guess === insider;
+    if (insider && convicted === guilty && !unmasked) pts[insider] += 2;
+    if (unmasked) pts[def] += 2;
+    const punished = convicted ? (guilty ? [def] : jurors.filter(p => rd.votes[p] && rd.votes[p].g === true)) : [];
+    if (convicted && !guilty && !punished.length) punished.push(def);
+    const strafe = punished.length ? v.strafe.replace(/\{X\}/g, names(punished)) : "";
+    Object.keys(pts).forEach(p => { if (S.players[p]) S.players[p].score += pts[p]; });
     S.lastPts = pts;
-    const mein = v.meineid ? rd.statements.find(s => s.sid === v.meineid) : null;
-    if (mein && S.round < S.total) S.nextDef = mein.pid;
-    S.history.push({ defs, charge: rd.charge, guilty: v.guilty, best: v.best ? P(rd.statements.find(s => s.sid === v.best).pid).name : null });
+    rd.result = { convicted, strafe, punished };
+    S.history.push({ def, fall: c.fall, guilty, convicted });
 
     // Urteil
     setPhase("verdict");
-    gavel(3);
-    setTimeout(() => (v.guilty ? wahwah : fanfare)(), 500);
-    document.body.insertAdjacentHTML("beforeend", `<div class="flash"></div>`); setTimeout(() => document.querySelector(".flash")?.remove(), 600);
-    stage().innerHTML = `<div class="kicker">Im Namen des Volkes${v.ai ? "" : " (Notfall-Richter)"}</div>
-      <div class="defs">${defs.map(d => mugHTML(P(d), "big")).join("")}<div class="stamp ${v.guilty ? "g" : "f"}">${v.guilty ? "SCHULDIG" : "FREI&shy;SPRUCH"}</div></div>
+    gavel(3); flash();
+    setTimeout(() => (convicted ? wahwah : fanfare)(), 500);
+    stage().innerHTML = `<div class="kicker">Im Namen des Volkes${v.ai ? "" : " (Notfall-Richter)"} · Jury ${gv} zu ${fv}</div>
+      <div class="defs">${mugHTML(P(def), "big")}<div class="stamp ${convicted ? "g" : "f"}">${convicted ? "VERUR&shy;TEILT" : "FREI&shy;SPRUCH"}</div></div>
       <div class="say">${esc(v.reason)}</div>
-      ${v.guilty ? `<div class="strafe"><div class="kicker">Die Strafe</div><div class="say">${esc(v.strafe)}</div></div>` : ""}`;
-    if (v.guilty) setAngry(true);
+      ${v.lie ? `<div class="kicker">Lügen-Note für ${esc(defName)}: ${v.lie} von 10</div>` : ""}
+      ${v.best ? `<div class="say" style="font-size:clamp(16px,1.4vw,24px)"><b style="color:var(--gold)">Bester Verhörer: ${esc(P(v.best).name)}</b> ${esc(v.bestWhy || "")} +2</div>` : ""}`;
+    if (convicted) setAngry(true);
     await wait(1200);
-    await speak(`${names(defs)}. Das Gericht befindet ${defs.length > 1 ? "euch" : "dich"} ${v.guilty ? "schuldig" : "für nicht schuldig"}. ${v.reason}${v.guilty ? " Die Strafe: " + v.strafe : ""}`);
+    await speak(`${defName}. Das Gericht befindet dich ${convicted ? "für schuldig" : "für nicht schuldig"}. ${v.reason}${v.best ? ` Bester Verhörer: ${P(v.best).name}. ${v.bestWhy || ""}` : ""}`);
     setAngry(false);
-    await wait(2500);
+    await wait(1500);
 
-    // Auflösung
-    setPhase("reveal");
-    const bestS = rd.statements.find(s => s.sid === v.best);
-    stage().innerHTML = `<div class="kicker">Wer hat was gesagt?${mult > 1 ? " Doppelte Punkte!" : ""}</div>
-      <div class="reveal">${rd.statements.map((s, i) => `<div class="rv" style="animation-delay:${i * 0.25}s">${mugHTML(P(s.pid))}<div><div class="t"><b>${esc(s.sid)} · ${esc(P(s.pid).name)}${s.sid === v.best ? " · BESTE AUSSAGE" : ""}${s.sid === v.meineid ? " · MEINEID" : ""}${s.pid === bribed ? " · BESTOCHEN" : ""}</b> ${esc(s.text)}</div><div class="c">${esc((v.comments && v.comments[s.sid]) || "")}</div></div><div class="p ${pts[s.pid] < 0 ? "neg" : ""}">${pts[s.pid] > 0 ? "+" : ""}${pts[s.pid]}</div></div>`).join("")}
-      ${defs.map(d => `<div class="rv">${mugHTML(P(d))}<div><div class="t"><b>Angeklagt · ${esc(P(d).name)}</b> ${v.guilty ? "verurteilt" : "freigesprochen"}</div></div><div class="p">${pts[d] > 0 ? "+" : ""}${pts[d]}</div></div>`).join("")}</div>`;
-    let rtxt = bestS ? `Die beste Aussage kam von ${P(bestS.pid).name}. ${(v.comments && v.comments[bestS.sid]) || ""}` : "";
-    if (bribed) rtxt += ` Und bestochen war ${P(bribed).name}. ${!v.guilty ? "Das Geld hat sich gelohnt." : "Rausgeschmissenes Geld."}`;
-    if (mein) rtxt += ` ${P(mein.pid).name}, das war Meineid. Minus zwei Punkte${S.nextDef ? " und du bist als Nächstes dran" : ""}.`;
-    if (rtxt) await speak(rtxt);
-    await wait(6000);
+    // Die Wahrheit
+    setPhase("truth");
+    stage().innerHTML = `<div class="kicker">Aber war er es wirklich?</div><h1>Die Wahrheit<span class="dots"></span></h1>`;
+    drumroll(true); await sleep(2600); drumroll(false);
+    gavel(2); flash();
+    const story = guilty ? c.schuldig : c.unschuldig;
+    let verdictLine = "";
+    if (convicted && guilty) verdictLine = "Richtig verurteilt. Die Justiz funktioniert.";
+    else if (!convicted && !guilty) verdictLine = "Richtig freigesprochen. Glück gehabt.";
+    else if (!convicted && guilty) verdictLine = "Das perfekte Verbrechen! Er hat euch alle verarscht. Plus 5 Punkte.";
+    else verdictLine = "Justizirrtum! Ein Unschuldiger wurde verurteilt. Wer schuldig gestimmt hat, kassiert die Strafe.";
+    const insLine = insider ? (unmasked ? `${P(insider).name} war der Insider. ${defName} hat ihn enttarnt.` : `${P(insider).name} war der Insider.${guess ? " " + defName + " hat auf " + P(guess).name + " getippt. Daneben." : ""}`) : "";
+    stage().innerHTML = `<div class="kicker">Die Wahrheit</div>
+      <div class="defs"><div class="stamp ${guilty ? "g" : "f"}" style="font-size:clamp(50px,6vw,110px)">${guilty ? "SCHUL&shy;DIG" : "UNSCHUL&shy;DIG"}</div></div>
+      <div class="panel"><div class="ev">Was wirklich geschah</div><div class="say" style="font-size:clamp(18px,1.7vw,28px)">${esc(story)}</div></div>
+      <div class="say" style="color:var(--gold)">${esc(verdictLine)}</div>
+      ${insLine ? `<div class="say" style="font-size:clamp(16px,1.4vw,24px)">${esc(insLine)}</div>` : ""}
+      ${strafe ? `<div class="strafe"><div class="kicker">Die Strafe</div><div class="say">${esc(strafe)}</div></div>` : ""}`;
+    await speak(`${defName} war ${guilty ? "schuldig" : "unschuldig"}. ${story} ${verdictLine} ${insLine}${strafe ? " Die Strafe: " + strafe : ""}`);
+    await wait(4000);
 
     // Tabelle
     setPhase("scores");
-    scoreboard(`Zwischenstand nach Runde ${S.round}`);
-    await wait(7000);
+    scoreboard(`Zwischenstand nach Runde ${S.round}`, pts);
+    await wait(8000);
     persist();
   }
 
-  function scoreboard(title) {
+  async function newEvidence(rd) {
+    const truthful = Math.random() < 0.7;
+    rd.newClue = (rd.guilty === truthful) ? rd.c.beweis_schuldig : rd.c.beweis_unschuldig;
+    rd.asker = null;
+    setPhase("evidence");
+    flash(); gavel(2); sting();
+    stage().innerHTML = `<div class="kicker">Einspruch!</div><h1>Neues<br>Beweisstück!</h1>
+      <div class="panel"><div class="say">${esc(rd.newClue)}</div></div>
+      <div class="say small">Achtung: Nicht jedes Beweisstück ist echt.</div>`;
+    setAngry(true);
+    await speak("Einspruch! Ein neues Beweisstück ist aufgetaucht. " + rd.newClue + " Aber Vorsicht. Nicht jedes Beweisstück ist echt.");
+    setAngry(false);
+    await wait(2500);
+  }
+
+  function scoreboard(title, pts) {
     const sorted = S.order.slice().sort((a, b) => P(b).score - P(a).score);
     const max = Math.max(1, ...sorted.map(p => P(p).score));
     stage().innerHTML = `<div class="kicker">${esc(title)}</div><h2>Das Strafregister</h2>
-      <div class="board">${sorted.map(p => `<div class="bar"><span>${esc(P(p).name)}</span><div><div class="fill" data-w="${Math.max(2, P(p).score / max * 100)}" style="width:0"></div></div><span class="num">${P(p).score}</span></div>`).join("")}</div>`;
+      <div class="board">${sorted.map(p => `<div class="bar"><span>${esc(P(p).name)}</span><div><div class="fill" data-w="${Math.max(2, P(p).score / max * 100)}" style="width:0"></div></div><span class="num">${P(p).score}${pts && pts[p] ? `<small style="font-size:18px;color:var(--green)"> +${pts[p]}</small>` : ""}</span></div>`).join("")}</div>`;
     requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll(".fill").forEach(f => f.style.width = f.dataset.w + "%")));
   }
 
@@ -586,24 +687,23 @@ Für meineid: die ID einer Aussage, die so dreist gelogen ist, dass ihr Verfasse
     let titles = null, words = "";
     try {
       const j = await AI.askJSON(`Der Spieleabend ist vorbei. Endstand: ${sorted.map(p => `${P(p).name} ${P(p).score} Punkte`).join(", ")}.
-Verlauf: ${S.history.map(h => `${names(h.defs)} wegen "${h.charge}" ${h.guilty ? "verurteilt" : "freigesprochen"}${h.best ? ", beste Aussage von " + h.best : ""}`).join(" | ")}
-Gib jedem Spieler einen fiesen, lustigen Ehrentitel. Format: {"titel":[{"name":"exakt wie oben","titel":"max 5 Wörter","grund":"max 12 Wörter"}],"schlusswort":"2 kurze, fiese Sätze an alle"}`, 25000);
+Verlauf: ${S.history.map(h => `${P(h.def).name} war ${h.guilty ? "schuldig" : "unschuldig"} wegen "${h.fall}" und wurde ${h.convicted ? "verurteilt" : "freigesprochen"}`).join(" | ")}
+Gib jedem Spieler einen fiesen, lustigen Ehrentitel.${mood()} Format: {"titel":[{"name":"exakt wie oben","titel":"max 5 Wörter","grund":"max 12 Wörter"}],"schlusswort":"2 kurze, fiese Sätze an alle"}`, 25000);
       if (Array.isArray(j.titel)) { titles = j.titel.slice(0, 12).map(t => ({ name: String(t.name || ""), titel: String(t.titel || ""), grund: String(t.grund || "") })); words = String(j.schlusswort || ""); }
     } catch (e) { console.warn("Finale-KI:", e); }
     await sleep(2500);
     drumroll(false);
-    if (!titles) { const pool = shuffle(C.titel); titles = sorted.map((p, i) => ({ name: P(p).name, titel: i === 0 ? "Der Kronzeuge" : pool[i % pool.length], grund: P(p).score + " Punkte" })); words = "Ihr seid alle schuldig. Das Gericht geht jetzt saufen."; }
+    if (!titles) { const pool = shuffle(C.titel); titles = sorted.map((p, i) => ({ name: P(p).name, titel: pool[i % pool.length], grund: P(p).score + " Punkte" })); words = "Ihr seid alle schuldig. Das Gericht geht jetzt saufen."; }
     S.final = { ranking: sorted.map(p => ({ pid: p, name: P(p).name, score: P(p).score })), titles };
     setPhase("final");
     const top = sorted.slice(0, 3);
-    const hts = [70, 100, 50];
     const order = [top[1], top[0], top[2]].filter(Boolean);
     gavel(3); fanfare();
     stage().innerHTML = `<div class="kicker">Urteil des Abends</div><h1>${esc(P(sorted[0]).name)} gewinnt!</h1>
-      <div class="podium">${order.map(p => { const rank = sorted.indexOf(p); return `<div class="pl">${mugHTML(P(p))}<div class="blk" style="height:${hts[rank === 0 ? 1 : rank === 1 ? 0 : 2]}px;width:clamp(90px,9vw,150px)">${rank + 1}</div></div>`; }).join("")}</div>
+      <div class="podium">${order.map(p => { const rank = sorted.indexOf(p); return `<div class="pl">${mugHTML(P(p))}<div class="blk" style="height:${[100, 70, 50][rank]}px;width:clamp(90px,9vw,150px)">${rank + 1}</div></div>`; }).join("")}</div>
       <div class="titles">${titles.map(t => `<div><b>${esc(t.name)}</b>: ${esc(t.titel)}<div class="small">${esc(t.grund)}</div></div>`).join("")}</div>
       <div><button id="again">Nochmal spielen</button></div>`;
-    document.getElementById("again").onclick = () => { S.round = 0; S.rd = null; S.final = null; S.lastPts = {}; S.phase = "lobby"; S.nextDef = null; skip(); speechSynthesis.cancel(); refreshStage(); broadcast(); };
+    document.getElementById("again").onclick = () => { S.round = 0; S.rd = null; S.final = null; S.lastPts = {}; S.phase = "lobby"; skip(); try { speechSynthesis.cancel(); } catch (e) {} refreshStage(); broadcast(); };
     await speak(`Der Sieger des Abends ist ${P(sorted[0]).name}. ${words}`);
   }
 
@@ -618,62 +718,85 @@ function phoneMain() {
   const bIdx = Math.min(BROKERS.length - 1, Math.max(0, parseInt(params.get("b") || "0", 10) || 0));
   const key = "kig_me_" + code;
   let me = load(key, null) || { pid: "p" + Math.random().toString(36).slice(2, 10), name: "", photo: "", joined: false };
-  let st = null, priv = null, client = null, viewKey = "", draft = "", deadline = 0, voteSel = { g: null, best: null }, pending = null;
+  let st = null, priv = null, client = null, viewKey = "", draft = "", deadline = 0, sel = { g: null, ins: null }, pending = null, roleOpen = false;
   const T = PREFIX + code;
   const saveMe = () => save(key, me);
 
   function send(msg) { if (client && client.connected) client.publish(T + "/in", JSON.stringify(msg), { qos: 1 }); }
-  // Wiederholt senden, bis der Host es bestätigt
+  function confirmed(p) {
+    if (!st || p.round !== st.round) return true;
+    if (p.t === "q") return st.phase !== "interro" || !!st.question;
+    if (p.t === "a") return st.phase !== "answer" || st.answered;
+    if (p.t === "plea") return st.phase !== "plea" || st.pleaDone;
+    if (p.t === "vote") return st.phase !== "vote" || st.voted.includes(me.pid);
+    return true;
+  }
   setInterval(() => {
     if (!st) return;
     if (me.joined && !st.players.some(p => p.pid === me.pid)) send({ t: "join", pid: me.pid, name: me.name, photo: me.photo });
-    if (pending && pending.round === st.round) {
-      const ok = pending.t === "text" ? st.submitted.includes(me.pid) : st.voted.includes(me.pid);
-      if (!ok && ((pending.t === "text" && st.phase === "write") || (pending.t === "vote" && st.phase === "vote"))) send(pending); else if (ok) pending = null;
-    }
+    if (pending) { if (confirmed(pending)) pending = null; else send(pending); }
   }, 3000);
+  function submit(msg) { pending = Object.assign({ pid: me.pid, round: st.round }, msg); send(pending); }
 
   function hdr() { return `<header><span>Richter Gnadenlos</span><span class="who">${esc(me.name || "")}</span></header>`; }
+  const myRole = () => (priv && st && priv.round === st.round) ? priv : null;
+
+  function roleCard() {
+    const r = myRole(); if (!r) return "";
+    let inner = "";
+    if (r.role === "def") inner = `<h2>Du bist ${r.guilty ? "SCHULDIG" : "UNSCHULDIG"}</h2>${r.guilty ? `<p><b>Was wirklich geschah:</b> ${esc(r.story)}</p><p>Lüg, was das Zeug hält. Kommst du frei, gibt es 5 Punkte.</p>` : `<p><b>Dein Alibi:</b> ${esc(r.alibi)}</p><p>Überzeug sie. Freispruch gibt 3 Punkte.</p>`}<p>Ein Geschworener ist Insider und weiß Bescheid. Finde ihn: +2 Punkte.</p>`;
+    else if (r.role === "insider") inner = `<h2>Du bist der INSIDER</h2><p>${esc(r.defName)} ist <b>${r.guilty ? "SCHULDIG" : "UNSCHULDIG"}</b>.</p><p>${esc(r.story)}</p><p>Bring das Gericht zum richtigen Urteil (+2), aber unauffällig. Enttarnt ${esc(r.defName)} dich, gibt's nichts.</p>`;
+    else inner = `<h2>Du bist Geschworener</h2><p>Finde heraus, ob ${esc(r.defName)} es war. Einer von euch ist der Insider und weiß es.</p><p>Richtig abgestimmt: +1. Bester Verhörer laut Richter: +2.</p>`;
+    return `<details class="${r.role === "jury" ? "card" : "secret"}" id="role" ${roleOpen ? "open" : ""}><summary><b>Deine geheime Rolle</b> (antippen)</summary>${inner}</details>`;
+  }
+  const caseCard = () => st.fall ? `<div class="charge">${esc(st.fall)}</div>` : "";
 
   function render(force) {
     if (!me.joined) { if (viewKey !== "join") { viewKey = "join"; joinView(); } return; }
     if (!st) { app.innerHTML = `<div class="phone">${hdr()}<div class="tvhint">Verbinde mit dem Gerichtssaal…</div></div>`; return; }
     const isDef = st.defs.includes(me.pid);
     const inGame = st.players.some(p => p.pid === me.pid);
-    const done = st.phase === "write" ? st.submitted.includes(me.pid) : st.phase === "vote" ? st.voted.includes(me.pid) : false;
-    const k = [st.phase, st.round, done, inGame, priv && priv.round === st.round && priv.bribed, st.phase === "lobby" ? st.players.length : ""].join("|");
+    const r = myRole();
+    const done = pending && !confirmed(pending) ? "sending" : (st.phase === "vote" && st.voted.includes(me.pid)) || (st.phase === "interro" && !!st.question) || (st.phase === "answer" && st.answered) || (st.phase === "plea" && st.pleaDone);
+    const k = [st.phase, st.round, st.asker, done, inGame, r ? r.role : "", st.phase === "lobby" ? st.players.length : "", st.question ? 1 : 0].join("|");
     if (k === viewKey && !force) return tick();
+    if (viewKey.split("|")[0] !== st.phase || viewKey.split("|")[2] !== String(st.asker)) draft = "";
     viewKey = k;
     const meP = st.players.find(p => p.pid === me.pid) || { name: me.name, score: 0 };
-    const defNames = st.players.filter(p => st.defs.includes(p.pid)).map(p => p.name).join(" und ");
+    const defName = (st.players.find(p => st.defs.includes(p.pid)) || {}).name || "";
+    deadline = Date.now() + (st.left || 0);
     let h = `<div class="phone">${hdr()}`;
     if (!inGame) h += `<div class="tvhint">Checke ein<span class="dots"></span></div>`;
-    else if (st.phase === "lobby") h += `<div class="card center"><h2>Du bist drin.</h2><p>${st.players.length} Angeklagte im Saal. Warte, bis der Richter startet.</p></div>${mugHTML({ pid: me.pid, name: me.name, photo: me.photo })}<button class="ghost" id="edit">Name oder Foto ändern</button>`;
-    else if (st.phase === "write") {
-      deadline = Date.now() + (st.left || 0);
-      if (done) h += `<div class="card center"><h2>Abgegeben.</h2><p>Lehn dich zurück und schau unschuldig.</p></div>`;
-      else {
-        h += `<div class="count" id="cnt"></div><div class="charge">${esc(st.charge)}</div>`;
-        if (priv && priv.round === st.round && priv.bribed) h += `<div class="secret">GEHEIM: Du wurdest bestochen! Schreib eine Aussage, die ${esc(defNames)} unauffällig entlastet. Wird er freigesprochen, kassierst du 3 Punkte. Verrate dich nicht.</div>`;
-        h += isDef ? `<h2>Verteidige dich!</h2><p class="small">Du bist angeklagt. Rede dich raus, beschuldige andere, lüg. Die KI bewertet das.</p>`
-          : `<h2>Deine Zeugenaussage</h2><p class="small">Was hast du gesehen? Je fieser und detaillierter, desto mehr Punkte. Bleibt anonym bis zum Urteil.</p>`;
-        h += `<textarea id="txt" maxlength="400" placeholder="${isDef ? "Euer Ehren, ich kann alles erklären…" : "Ich war dabei, als " + esc(defNames) + "…"}"></textarea><button class="full" id="sub">Abgeben</button>`;
-      }
+    else if (st.phase === "lobby") h += `<div class="card center"><h2>Du bist drin.</h2><p>${st.players.length} Leute im Saal. Warte, bis der Richter startet.</p></div>${mugHTML({ pid: me.pid, name: me.name, photo: me.photo })}<button class="ghost" id="edit">Name oder Foto ändern</button>`;
+    else if (st.phase === "interro") {
+      if (st.asker === me.pid && !done) {
+        h += `<div class="count" id="cnt"></div><h2>Du verhörst ${esc(defName)}!</h2><p class="small">Tipp eine Frage oder sprich sie über das Mikro der Tastatur ein. Oder nimm einen Vorschlag.</p>
+          ${(st.qopts || []).map((q, i) => `<button class="opt" data-i="${i}">${esc(q)}</button>`).join("")}
+          <textarea id="txt" maxlength="240" placeholder="Deine Frage an ${esc(defName)}…"></textarea><button class="full" id="sub">Frage stellen</button>${caseCard()}`;
+      } else if (st.asker === me.pid) h += `<div class="card center"><h2>Frage gestellt.</h2><p>Schau, wie er sich windet.</p></div>`;
+      else h += `<div class="card"><b>${esc((st.players.find(p => p.pid === st.asker) || {}).name || "")}</b> schreibt gerade eine Frage an ${esc(defName)}.</div>${roleCard()}${caseCard()}`;
+    } else if (st.phase === "answer") {
+      h += `<div class="charge"><b>Frage:</b> ${esc(st.question)}</div>`;
+      if (isDef && !done) h += `<div class="count" id="cnt"></div><h2>Antworte!</h2><p class="small">Tippen oder einsprechen. Kurz und überzeugend.</p><textarea id="txt" maxlength="300" placeholder="Euer Ehren, …"></textarea><button class="full" id="sub">Antwort abgeben</button>${roleCard()}`;
+      else if (isDef) h += `<div class="card center"><h2>Antwort abgegeben.</h2></div>${roleCard()}`;
+      else h += `<div class="card">${esc(defName)} antwortet gerade<span class="dots"></span></div>${roleCard()}`;
+    } else if (st.phase === "plea") {
+      if (isDef && !done) h += `<div class="count" id="cnt"></div><h2>Dein Schlussplädoyer</h2><p class="small">Letzte Chance. Überzeug den Richter.</p><textarea id="txt" maxlength="400" placeholder="Hohes Gericht, …"></textarea><button class="full" id="sub">Plädoyer abgeben</button>${roleCard()}`;
+      else h += `<div class="tvhint">Das letzte Wort hat ${esc(defName)}.</div>${roleCard()}`;
     } else if (st.phase === "vote") {
-      deadline = Date.now() + (st.left || 0);
-      if (done) h += `<div class="card center"><h2>Stimme abgegeben.</h2><p>Gleich spricht der Richter.</p></div>`;
-      else {
-        const opts = (st.options || []).filter(o => o.text !== (me.lastText || ""));
-        h += `<div class="count" id="cnt"></div>`;
-        if (!isDef) h += `<h2>Ist ${esc(defNames)} schuldig?</h2><div class="vote"><button class="g" id="vg">SCHULDIG</button><button class="f" id="vf">UNSCHULDIG</button></div>`;
-        else h += `<div class="card">Du bist angeklagt und darfst nicht über dich abstimmen. Aber über die beste Aussage.</div>`;
-        if (opts.length) h += `<h2>Beste Aussage?</h2>${opts.map(o => `<button class="opt" data-sid="${esc(o.sid)}"><b>${esc(o.sid)}:</b> ${esc(o.text)}</button>`).join("")}`;
-        h += `<button class="full" id="vsub" disabled>Abstimmen</button>`;
-      }
-    } else if (st.phase === "verdict" || st.phase === "reveal") {
-      const v = st.verdict || {};
-      h += `<div class="tvhint" style="color:${v.guilty ? "var(--red)" : "var(--green)"}">${v.guilty ? "SCHULDIG" : "FREISPRUCH"}</div>${v.guilty && v.strafe ? `<div class="charge">${esc(v.strafe)}</div>` : ""}`;
-      if (st.phase === "reveal") { const p = (st.lastPts || {})[me.pid] || 0; h += `<div class="card center"><h2>${p > 0 ? "+" : ""}${p} Punkte diese Runde</h2></div>`; }
+      if (done) h += `<div class="card center"><h2>Abgestimmt.</h2><p>Der Richter liest gleich das Protokoll.</p></div>`;
+      else if (isDef) {
+        const jur = st.players.filter(p => (st.jurors || []).includes(p.pid));
+        h += `<div class="count" id="cnt"></div><h2>Wer ist der Insider?</h2><p class="small">Richtig getippt: +2 Punkte, und er geht leer aus.</p>${jur.map(p => `<button class="opt" data-ins="${esc(p.pid)}">${esc(p.name)}</button>`).join("")}<button class="full" id="vsub" disabled>Tipp abgeben</button>`;
+      } else h += `<div class="count" id="cnt"></div><h2>War es ${esc(defName)}?</h2><div class="vote"><button class="g" id="vg">SCHULDIG</button><button class="f" id="vf">UNSCHULDIG</button></div>
+          <input id="why" maxlength="140" placeholder="Begründung für den Richter (optional)"><button class="full" id="vsub" disabled>Abstimmen</button>${roleCard()}`;
+    } else if (st.phase === "verdict") {
+      const v = st.result || {};
+      h += `<div class="tvhint" style="color:${v.convicted ? "var(--red)" : "var(--green)"}">${v.convicted ? "VERURTEILT" : "FREISPRUCH"}</div><div class="card center">Gleich kommt die Wahrheit<span class="dots"></span></div>`;
+    } else if (st.phase === "truth") {
+      const v = st.result || {};
+      const p = (st.lastPts || {})[me.pid] || 0;
+      h += `<div class="tvhint" style="color:${v.truth ? "var(--red)" : "var(--green)"}">Er war ${v.truth ? "SCHULDIG" : "UNSCHULDIG"}</div><div class="card center"><h2>${p > 0 ? "+" : ""}${p} Punkte diese Runde</h2></div>${v.strafe ? `<div class="charge"><b>Strafe:</b> ${esc(v.strafe)}</div>` : ""}`;
     } else if (st.phase === "scores") {
       const sorted = st.players.slice().sort((a, b) => b.score - a.score);
       h += `<div class="card center"><h2>Platz ${sorted.findIndex(p => p.pid === me.pid) + 1} von ${sorted.length}</h2><p>${meP.score} Punkte</p></div>`;
@@ -683,7 +806,7 @@ function phoneMain() {
       const t = f.titles.find(x => x.name === me.name);
       h += `<div class="card center"><h1>Platz ${rank}</h1><p>${meP.score} Punkte</p>${t ? `<h2 style="color:var(--gold)">${esc(t.titel)}</h2><p>${esc(t.grund)}</p>` : ""}</div>`;
     } else {
-      h += `<div class="tvhint">Schau auf den Fernseher.</div>${isDef && st.phase === "charge" ? `<div class="secret">Du bist angeklagt!</div><div class="charge">${esc(st.charge)}</div>` : ""}`;
+      h += `<div class="tvhint">Schau auf den Fernseher.</div>${roleCard()}${["charge", "roles", "evidence"].includes(st.phase) ? caseCard() : ""}${st.neu && st.phase === "evidence" ? `<div class="card"><b>Neues Beweisstück:</b> ${esc(st.neu)}</div>` : ""}`;
     }
     h += `<div class="small center" style="margin-top:auto">Runde ${st.round || "-"} von ${st.total} · ${meP.score} Punkte</div></div>`;
     app.innerHTML = h;
@@ -691,35 +814,34 @@ function phoneMain() {
     tick();
   }
 
-  function tick() {
-    const c = document.getElementById("cnt");
-    if (c) c.textContent = Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) + " s";
-  }
+  function tick() { const c = document.getElementById("cnt"); if (c) c.textContent = Math.max(0, Math.ceil((deadline - Date.now()) / 1000)) + " s"; }
   setInterval(tick, 500);
 
   function bind(isDef) {
     const ed = document.getElementById("edit"); if (ed) ed.onclick = () => { me.joined = false; viewKey = "join"; joinView(); };
+    const role = document.getElementById("role"); if (role) role.ontoggle = () => roleOpen = role.open;
     const txt = document.getElementById("txt");
     if (txt) { txt.value = draft; txt.oninput = () => draft = txt.value; }
+    document.querySelectorAll(".opt[data-i]").forEach(b => b.onclick = () => { txt.value = draft = b.textContent; txt.focus(); });
     const sub = document.getElementById("sub");
     if (sub) sub.onclick = () => {
-      const t = (txt.value || "").trim(); if (!t) { toast("Schreib wenigstens irgendwas."); return; }
-      me.lastText = t.slice(0, 400); saveMe();
-      pending = { t: "text", pid: me.pid, round: st.round, text: t }; send(pending); draft = "";
+      const t = (txt.value || "").trim(); if (!t) { toast("Erst was schreiben oder einsprechen."); return; }
+      const type = st.phase === "interro" ? "q" : st.phase === "answer" ? "a" : "plea";
+      submit({ t: type, text: t }); draft = "";
       sub.disabled = true; sub.textContent = "Wird übermittelt…";
     };
     const vg = document.getElementById("vg"), vf = document.getElementById("vf"), vs = document.getElementById("vsub");
-    const opts = document.querySelectorAll(".opt");
-    const upd = () => {
-      if (vg) { vg.classList.toggle("sel", voteSel.g === true); vf.classList.toggle("sel", voteSel.g === false); vg.classList.toggle("dim", voteSel.g === false); vf.classList.toggle("dim", voteSel.g === true); }
-      opts.forEach(o => o.classList.toggle("sel", o.dataset.sid === voteSel.best));
-      if (vs) vs.disabled = (vg && voteSel.g === null) || (opts.length && !voteSel.best) || (!vg && !opts.length);
-    };
+    const ins = document.querySelectorAll(".opt[data-ins]");
     if (vs) {
-      voteSel = { g: null, best: null };
-      if (vg) { vg.onclick = () => { voteSel.g = true; upd(); }; vf.onclick = () => { voteSel.g = false; upd(); }; }
-      opts.forEach(o => o.onclick = () => { voteSel.best = o.dataset.sid; upd(); });
-      vs.onclick = () => { pending = { t: "vote", pid: me.pid, round: st.round, g: isDef ? null : voteSel.g, best: voteSel.best }; send(pending); vs.disabled = true; vs.textContent = "Wird übermittelt…"; };
+      sel = { g: null, ins: null };
+      const upd = () => {
+        if (vg) { vg.classList.toggle("sel", sel.g === true); vf.classList.toggle("sel", sel.g === false); vg.classList.toggle("dim", sel.g === false); vf.classList.toggle("dim", sel.g === true); }
+        ins.forEach(o => o.classList.toggle("sel", o.dataset.ins === sel.ins));
+        vs.disabled = vg ? sel.g === null : !sel.ins;
+      };
+      if (vg) { vg.onclick = () => { sel.g = true; upd(); }; vf.onclick = () => { sel.g = false; upd(); }; }
+      ins.forEach(o => o.onclick = () => { sel.ins = o.dataset.ins; upd(); });
+      vs.onclick = () => { const w = document.getElementById("why"); submit({ t: "vote", g: isDef ? null : sel.g, ins: isDef ? sel.ins : null, why: w ? w.value : "" }); vs.disabled = true; vs.textContent = "Wird übermittelt…"; };
       upd();
     }
   }
@@ -730,7 +852,7 @@ function phoneMain() {
       <div class="card"><label for="nm"><b>Dein Name</b></label><input id="nm" maxlength="16" autocomplete="off" placeholder="z.B. Dennis"></div>
       <div class="card"><b>Fahndungsfoto</b> <span class="small">(optional, erscheint auf dem Fernseher)</span>
         <div class="photo" style="margin-top:10px"><div id="pv">${mugHTML({ name: me.name || "?", photo: me.photo })}</div>
-        <label class="ghost" style="flex:1"><input id="ph" type="file" accept="image/*" capture="user" style="display:none"><span style="display:block;text-align:center;padding:14px;border:2px solid rgba(255,255,255,.35);border-radius:14px;font-weight:800">Selfie machen</span></label></div></div>
+        <label style="flex:1"><input id="ph" type="file" accept="image/*" capture="user" style="display:none"><span style="display:block;text-align:center;padding:14px;border:2px solid rgba(255,255,255,.35);border-radius:14px;font-weight:800">Selfie machen</span></label></div></div>
       <button class="full" id="go">Einchecken</button>
       <div class="small center">Raum ${esc(code)}</div></div>`;
     const nm = document.getElementById("nm"); nm.value = me.name || "";
@@ -747,7 +869,7 @@ function phoneMain() {
       img.onerror = () => toast("Foto ging nicht, egal.");
       img.src = url;
     };
-    document.getElementById("go").onclick = async () => {
+    document.getElementById("go").onclick = () => {
       const n = nm.value.trim(); if (!n) { toast("Name fehlt."); return; }
       me.name = n.slice(0, 16); me.joined = true; saveMe();
       try { if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => {}); } catch (e) {}
@@ -756,7 +878,7 @@ function phoneMain() {
     };
   }
 
-  document.addEventListener("visibilitychange", async () => { if (document.visibilityState === "visible") { try { if (navigator.wakeLock && me.joined) navigator.wakeLock.request("screen").catch(() => {}); } catch (e) {} } });
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { try { if (navigator.wakeLock && me.joined) navigator.wakeLock.request("screen").catch(() => {}); } catch (e) {} } });
 
   render();
   (async function go() {
@@ -766,8 +888,7 @@ function phoneMain() {
     sub(); client.on("connect", sub);
     client.on("message", (topic, buf) => {
       let m; try { m = JSON.parse(buf.toString()); } catch (e) { return; }
-      if (topic.endsWith("/state")) { if (st && st.phase !== m.phase) { voteSel = { g: null, best: null }; if (m.phase === "write") draft = ""; } st = m; }
-      else priv = m;
+      if (topic.endsWith("/state")) { if (st && st.round !== m.round) roleOpen = false; st = m; } else priv = m;
       render();
     });
     if (me.joined) send({ t: "join", pid: me.pid, name: me.name, photo: me.photo });

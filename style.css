@@ -124,3 +124,25 @@ textarea{min-height:140px;resize:vertical}
 .eye{transform-box:fill-box;transform-origin:center}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media (max-width:900px){.tv{grid-template-columns:1fr;height:auto}.bench{display:none}.stage{padding:20px}.lobby{grid-template-columns:1fr}}
+.indiz,.roles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.indiz div,.roles div{background:rgba(0,0,0,.35);border-left:5px solid var(--gold);border-radius:10px;padding:12px 14px;font-size:clamp(15px,1.3vw,21px);font-weight:600}
+.indiz b{display:block;color:var(--gold);font-family:Anton,sans-serif;font-weight:400;font-size:1.1em}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;gap:6px}
+details.secret h2,details.card h2{margin:10px 0 6px}
+.phone .opt[data-i]{font-size:15px}
+/* fieser Richter */
+.pupil{transition:fill .3s}
+.angry .pupil{fill:#ff1a1a;filter:drop-shadow(0 0 6px #ff0000)}
+.angry .face{fill:#ff8f7a}
+.smoke{animation:smoke 3s infinite ease-out;opacity:0}
+.smoke.s2{animation-delay:1s}.smoke.s3{animation-delay:2s}
+@keyframes smoke{0%{transform:translate(0,0) scale(.5);opacity:.7}100%{transform:translate(-30px,-90px) scale(2.2);opacity:0}}
+.talking .cigar{opacity:0}
+/* Gerichtssaal-Kulisse: Vorhang + Spotlights */
+.tv{position:relative;background:
+  radial-gradient(ellipse 28% 60% at 18% 0%,rgba(255,240,200,.22),transparent 70%),
+  radial-gradient(ellipse 28% 60% at 82% 0%,rgba(255,240,200,.16),transparent 70%),
+  repeating-linear-gradient(90deg,rgba(0,0,0,.28) 0 2.2%,rgba(255,255,255,.04) 3.2%,rgba(0,0,0,.28) 4.4%)}
+.tv::after{content:"";position:absolute;inset:auto 0 0 0;height:18vh;background:linear-gradient(transparent,rgba(0,0,0,.55));pointer-events:none}
+.stage{position:relative;z-index:1}
+.setup{background:rgba(0,0,0,.35);border-radius:20px}

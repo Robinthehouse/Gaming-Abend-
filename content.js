@@ -1,91 +1,81 @@
-// Inhalte für den Fallback (ohne KI) und als Inspiration für die KI.
+// Notfall-Inhalte (ohne KI) und Beispiele für die KI.
 // {A} = Angeklagter, {B} = zufälliger anderer Spieler
 window.CONTENT = {
-  anklagen: [
-    "{A} wird beschuldigt, die Trauerrede auf der Beerdigung seiner Oma genutzt zu haben, um seinen OnlyFans-Account zu bewerben. Mit Rabattcode.",
-    "{A} soll bei der Prostata-Untersuchung zum Arzt gesagt haben: Endlich interessiert sich mal jemand für mich.",
-    "{A} wird angeklagt, der Mutter von {B} nachts um drei eine Aubergine und ein Zwinker-Smiley geschickt zu haben.",
-    "{A} soll seit drei Jahren dieselbe Unterhose tragen und behaupten, sie sei inzwischen ein Haustier.",
-    "{A} wird beschuldigt, im Swingerclub nach Studentenrabatt gefragt zu haben. Er ist 34.",
-    "{A} soll sein Testament so formuliert haben, dass {B} ausschließlich seine Festplatte erbt. Ungelöscht.",
-    "{A} wird angeklagt, auf der Hochzeit von {B} die Gästetoilette in einen Tatort verwandelt zu haben. Die Spurensicherung war zwei Tage vor Ort.",
-    "{A} soll Viagra mit Tic Tacs verwechselt und anschließend eine Präsentation vor dem Vorstand im Stehen gehalten haben. Sehr im Stehen.",
-    "{A} wird beschuldigt, am Sterbebett seines Opas gefragt zu haben, ob das WLAN-Passwort im Testament steht.",
-    "{A} soll sich auf Tinder als Frauenarzt ausgegeben haben. Seine Qualifikation: Er hat mal Grey's Anatomy geschaut.",
-    "{A} wird angeklagt, {B} beim Junggesellenabschied nackt an einen Laternenmast geklebt und dann einen echten Polizisten als Stripper gebucht zu haben.",
-    "{A} soll versucht haben, seine Ex mit einem lebensgroßen Ölgemälde von sich selbst zurückzugewinnen. Nackt. Im Querformat.",
-    "{A} wird beschuldigt, im Escape Room so lange auf dem Klo gewesen zu sein, dass die anderen aus Notwehr ausgebrochen sind.",
-    "{A} soll bei seiner Darmspiegelung gefragt haben, ob er das Video für Instagram bekommt.",
-    "{A} wird angeklagt, die Asche seines verstorbenen Hamsters als Koks verkauft zu haben. An {B}. Der fand es gut.",
-    "{A} soll im Fitnessstudio laut stöhnend Hanteln gestemmt haben, die eindeutig aus der Kinder-Reha stammen.",
-    "{A} wird beschuldigt, beim Elternabend versehentlich ein sehr privates Foto auf den Beamer gestreamt zu haben. Die Lehrerin hat geklatscht.",
-    "{A} soll beim Sex nebenbei Wer wird Millionär geschaut und laut den Publikumsjoker verlangt haben.",
-    "{A} wird angeklagt, seine Spermaprobe bei eBay als Premium-Genmaterial, leicht gebraucht angeboten zu haben. Kein Gebot.",
-    "{A} soll seinem Therapeuten so viel erzählt haben, dass der Therapeut jetzt selbst in Therapie ist. Bei {B}.",
-    "{A} wird beschuldigt, im Bordell nach einer Stempelkarte gefragt zu haben. Die Karte ist voll.",
-    "{A} soll bei der Taufe vom Kind von {B} den Pfarrer gefragt haben, ob man das auch mit Erwachsenen machen darf. Länger.",
-    "{A} wird angeklagt, seinen Bart als Notvorrat für schlechte Zeiten zu nutzen. Laut Gutachten reicht er für drei Wochen.",
-    "{A} soll beim Vorstellungsgespräch auf die Frage nach seiner größten Schwäche geantwortet haben: Die Mutter von {B}.",
-    "{A} wird beschuldigt, im Altersheim seiner Oma ein Speed-Dating veranstaltet und Eintritt genommen zu haben.",
-    "{A} soll einen Furz so lange zurückgehalten haben, dass er beim Zahnarzt als Lachgas durchging.",
-    "{A} wird angeklagt, bei der Feuerwehr angerufen zu haben, weil sein Date zu heiß war. Die Feuerwehr kam. Das Date ging.",
-    "{A} soll seine Hochzeitsrede von ChatGPT geschrieben haben und vergessen haben, den Satz Als KI kann ich keine Gefühle empfinden zu streichen.",
-    "{A} wird beschuldigt, den Hund von {B} als Ausrede benutzt zu haben, um im Park fremde Frauen anzuquatschen. Er hat keinen Hund. {B} auch nicht.",
-    "{A} soll bei der Beerdigung seines Chefs gefragt haben, ob die Stelle jetzt frei ist. Noch am offenen Grab."
+  faelle: [
+    {
+      fall: "{A} wird beschuldigt, auf der Beerdigung der Oma von {B} den Sarg als Bierpong-Tisch benutzt zu haben.",
+      indizien: ["Ein Tischtennisball mit Lippenstift im Sargdeckel", "Ein Eintrag im Kondolenzbuch: Becher 6 versenkt, RIP", "Der Pfarrer ist seitdem in Therapie"],
+      fragen: ["Wie viele Becher passen auf einen Eichensarg?", "Was hast du der Witwe gesagt, als der Ball in ihren Ausschnitt fiel?", "Warum riecht dein schwarzer Anzug nach Sterni?", "Wer war dein Teampartner?", "Hast du die Oma überhaupt gekannt?", "Was hast du ins Kondolenzbuch geschrieben?", "Warum hast du einen Tischtennisball im Portemonnaie?", "Welches Lied lief, als der Sarg rausgetragen wurde?"],
+      schuldig: "{A} hat nach dem dritten Korn den Sarg zum Bierpong-Tisch erklärt und gegen den Pfarrer 6 zu 2 gewonnen. Den letzten Becher hat er mit dem Ruf Für Oma versenkt.",
+      unschuldig: "Es war der Pfarrer selbst. {A} stand nur daneben und hat alles gefilmt. Das Video hat inzwischen 40.000 Aufrufe.",
+      alibi: "Du warst die ganze Trauerfeier auf dem Klo und hast geweint. Wegen eines Döners.",
+      beweis_schuldig: "Auf dem Ball wurden Fingerabdrücke von {A} gefunden. Und Spuren von Kartoffelsalat.",
+      beweis_unschuldig: "Ein Handyvideo zeigt, wie der Pfarrer persönlich den ersten Becher aufstellt."
+    },
+    {
+      fall: "{A} soll seine Spermaprobe beim Urologen gegen Joghurt getauscht haben. Der Arzt hat ihm daraufhin eine Laktoseintoleranz diagnostiziert.",
+      indizien: ["Ein leerer Becher Ehrmann Almighurt im Wartezimmer-Mülleimer", "Ein kleiner Löffel in der Probendose", "Die Krankenschwester sagt aus: Er hat beim Abgeben gezwinkert"],
+      fragen: ["Welche Geschmacksrichtung war es?", "Warum hattest du einen Löffel dabei?", "Wie lange warst du im Kabinchen?", "Was lief im Kabinchen auf dem Fernseher?", "Hast du dem Arzt danach die Hand gegeben?", "Bist du wirklich laktoseintolerant?", "Warum zwinkerst du Krankenschwestern zu?", "Was hast du mit der echten Probe gemacht?"],
+      schuldig: "{A} war nach 40 Minuten im Kabinchen erfolglos und hat in Panik den Erdbeer-Joghurt aus seiner Jackentasche geopfert. Den Rest hat er im Wartezimmer gegessen.",
+      unschuldig: "Die Probe war echt. Der Joghurt gehörte dem Arzt, der seine Becher seit Jahren verwechselt. Er hat ihn sogar probiert.",
+      alibi: "Du hast die Probe wirklich abgegeben, nach nur 3 Minuten. Darauf bist du stolz.",
+      beweis_schuldig: "Im Kabinchen wurde ein abgerissener Joghurtdeckel mit den Initialen von {A} gefunden.",
+      beweis_unschuldig: "Das Labor meldet: Die Probe enthielt eindeutig Spermien. Erschreckend wenige, aber Spermien."
+    },
+    {
+      fall: "{A} wird angeklagt, sich auf Tinder als Frauenarzt ausgegeben und bei drei Dates seine Fachkenntnis praktisch demonstrieren zu wollen.",
+      indizien: ["Ein Tinder-Profil: Dr. med. Liebe, Facharzt für alles unten rum", "Ein bei Amazon gekaufter Arztkittel, Größe S, deutlich zu klein", "Eine Bewertung: Hat Gummihandschuhe zum Italiener mitgebracht"],
+      fragen: ["Wo hast du Medizin studiert?", "Was ist ein Spekulum?", "Warum trägst du einen Kittel in Größe S?", "Wie viele Matches hattest du?", "Was hast du beim Italiener bestellt?", "Was ist deine Spezialisierung, Herr Doktor?", "Warum hast du Gummihandschuhe in der Jackentasche?", "Wie hat das dritte Date geendet?"],
+      schuldig: "{A} war Dr. med. Liebe. Er hat drei Dates gehabt. Beim dritten hat die Frau ihn als echten Frauenarzt erkannt, weil sie selbst Frauenärztin ist. Sie hat ihm eine Rechnung geschickt.",
+      unschuldig: "Das Profil gehörte {B}, der es mit Fotos von {A} angelegt hat, weil er selbst zu hässlich ist. {A} weiß bis heute nichts davon.",
+      alibi: "Du benutzt gar kein Tinder. Deine Mutter sucht dir Frauen über Facebook.",
+      beweis_schuldig: "Im Handy von {A} ist eine Notiz: Spekulum googeln, vor Freitag.",
+      beweis_unschuldig: "Die Profilfotos wurden von einem Handy hochgeladen, das nicht {A} gehört."
+    },
+    {
+      fall: "{A} soll im Altersheim seiner Oma ein illegales Speed-Dating veranstaltet und 20 Euro Eintritt pro Rollator genommen haben.",
+      indizien: ["Eine Kasse mit 340 Euro in Münzen, alle feucht", "Ein Flyer: Ü80 Single-Party, Viagra inklusive", "Drei Rentner liegen seitdem auf der Intensivstation. Glücklich."],
+      fragen: ["Wie viel hast du eingenommen?", "Wer hat das Viagra besorgt?", "Wie lang dauert ein Date mit 85?", "Hat deine Oma auch mitgemacht?", "Wer war das schönste Paar des Abends?", "Warum sind die Münzen feucht?", "Hast du selbst ein Date gehabt?", "Was war die Musik auf der Party?"],
+      schuldig: "{A} hat die Party organisiert, weil er Spielschulden hatte. Seine Oma hat drei Telefonnummern bekommen, {A} nur eine. Von einer 91-Jährigen. Sie schreibt ihm immer noch.",
+      unschuldig: "Die Oma von {A} hat das alles selbst organisiert. Sie ist die Zuhälterin des Heims. {A} hat nur die Stühle getragen.",
+      alibi: "Du warst an dem Abend nachweislich beim Bowling. Allein. Wie immer.",
+      beweis_schuldig: "Auf dem Flyer steht klein: Veranstalter {A}, Bezahlung auch per PayPal.",
+      beweis_unschuldig: "Die Pflegerin sagt aus: Die Oma hat alles geplant und die Kasse selbst geführt."
+    },
+    {
+      fall: "{A} wird beschuldigt, auf der Hochzeit von {B} die Gästetoilette in einen Tatort verwandelt zu haben. Die Spurensicherung war zwei Tage vor Ort.",
+      indizien: ["Ein Abdruck einer Herrensneakers, Größe 44, an der Decke", "Ein leeres Glas Chili-Bohnen auf dem Klodeckel", "Der Fotograf hat seitdem kein Geruchsempfinden mehr"],
+      fragen: ["Was hast du beim Hochzeitsessen gegessen?", "Welche Schuhgröße hast du?", "Wie kommt ein Schuhabdruck an die Decke?", "Wann warst du zuletzt auf der Toilette?", "Warum hast du Chilibohnen auf eine Hochzeit mitgebracht?", "Hast du danach noch getanzt?", "Was hast du der Braut gesagt?", "Riecht hier gerade was?"],
+      schuldig: "{A} hat drei Teller Chili-Bohnen gegessen und dann die Gästetoilette für 47 Minuten besetzt. Den Schuhabdruck an der Decke kann sich niemand erklären, auch die Physik nicht.",
+      unschuldig: "Es war die Braut. {A} hat sie rausgehen sehen und schweigt seitdem aus Ehrgefühl.",
+      alibi: "Du warst die ganze Zeit an der Bar und hast mit der Tante der Braut geknutscht.",
+      beweis_schuldig: "Die Schuhgröße am Tatort passt exakt zu {A}. Und er hat als Einziger Chili mitgebracht.",
+      beweis_unschuldig: "Auf dem Klodeckel wurde Brautkleid-Glitzer gefunden. Viel Glitzer."
+    },
+    {
+      fall: "{A} soll seinem Therapeuten so viel erzählt haben, dass der Therapeut jetzt selbst in Therapie ist. Bei {B}.",
+      indizien: ["Ein Notizblock des Therapeuten, auf dem nur steht: Warum, Gott, warum", "Eine Rechnung über 47 Sitzungen, alle Notfall", "Eine Sprachnachricht, in der jemand 9 Minuten nur Mama sagt"],
+      fragen: ["Worüber redest du mit deinem Therapeuten?", "Wie oft hast du in der Therapie geweint?", "Was ist dein dunkelstes Geheimnis? Kurzfassung.", "Was hat deine Mutter damit zu tun?", "Warum 47 Sitzungen?", "Was hast du in der letzten Sitzung erzählt?", "Hast du den Therapeuten mal angefasst?", "Bist du ein Notfall?"],
+      schuldig: "{A} hat dem Therapeuten in Sitzung 46 von seinem Wochenende in Amsterdam erzählt. Der Therapeut hat noch am selben Tag gekündigt und ist ins Kloster gegangen.",
+      unschuldig: "{A} war nie in Therapie. Der Therapeut hat ihn nur einmal im Fitnessstudio unter der Dusche gesehen. Das hat gereicht.",
+      alibi: "Du warst noch nie bei einem Therapeuten. Du verarbeitest alles mit Bier.",
+      beweis_schuldig: "Auf der Sprachnachricht ist eindeutig die Stimme von {A} zu hören.",
+      beweis_unschuldig: "Die Rechnung ist auf einen anderen Namen ausgestellt. Den Namen will das Gericht nicht vorlesen."
+    }
   ],
-  paragraphen: [
-    "§ 69 Abs. 4 Partystrafgesetzbuch",
-    "§ 420 Gesetz gegen grobe Peinlichkeit",
-    "§ 187b Unzucht mit dem eigenen Ego",
-    "§ 666 Verordnung über männliches Fehlverhalten",
-    "§ 88 Abs. 2 Anstandslosigkeitsgesetz",
-    "§ 13 Bierdeckelverordnung",
-    "§ 303 Schamlosigkeit in einem besonders schweren Fall"
-  ],
+  paragraphen: ["§ 69 Abs. 4 Partystrafgesetzbuch", "§ 420 Gesetz gegen grobe Peinlichkeit", "§ 187b Unzucht mit dem eigenen Ego", "§ 666 Verordnung über männliches Fehlverhalten", "§ 88 Abs. 2 Anstandslosigkeitsgesetz", "§ 303 Schamlosigkeit in einem besonders schweren Fall"],
   strafen: [
-    "{A} muss bis Mitternacht jeden Satz mit Euer Ehren beginnen.",
-    "{A} trägt {B} jetzt ein Liebesgedicht vor. Vier Zeilen. Mit Augenkontakt.",
-    "{A} darf bis zur nächsten Runde nur flüstern wie ein Nachrichtensprecher im Sterbebett.",
-    "{A} spielt die nächste Runde stehend, eine Hand auf dem Herzen.",
-    "{A} imitiert 20 Sekunden lang seinen letzten Ex-Partner. Die Jury bewertet.",
-    "{A} macht {B} jetzt ein ehrliches Kompliment. Ohne zu lachen.",
-    "{A} wählt: zwei Schlucke oder zehn Liegestütze. Das Gericht schaut zu.",
-    "{A} muss die nächste Runde jede Aussage mit französischem Akzent vorlesen.",
-    "{A} wird zum Diener von {B} bis zur nächsten Runde. Getränke holen inklusive.",
-    "{A} erklärt der Runde in 30 Sekunden, warum er eigentlich ein guter Mensch ist. Niemand glaubt es."
+    "{X} muss bis Mitternacht jeden Satz mit Euer Ehren beginnen.",
+    "{X} trägt der Runde ein Liebesgedicht über den Richter vor. Vier Zeilen. Mit Augenkontakt.",
+    "{X} darf bis zur nächsten Runde nur flüstern.",
+    "{X} spielt die nächste Runde stehend, eine Hand auf dem Herzen.",
+    "{X} imitiert 20 Sekunden lang den letzten Ex-Partner. Die Jury bewertet.",
+    "{X} wählt: zwei Schlucke oder zehn Liegestütze. Das Gericht schaut zu.",
+    "{X} wird zum Diener des Gewinners bis zur nächsten Runde. Getränke holen inklusive.",
+    "{X} erklärt in 30 Sekunden, warum er eigentlich ein guter Mensch ist. Niemand glaubt es."
   ],
-  freispruch: [
-    "Das Gericht hat Zweifel. Nicht an der Unschuld, sondern an der Intelligenz der Zeugen.",
-    "Mangels Beweisen frei. Aber das Gericht weiß Bescheid. Das Gericht weiß immer Bescheid.",
-    "Freispruch. Die Zeugen waren so schlecht, dass selbst Gott Mitleid hatte.",
-    "Freigesprochen. Bitte verlassen Sie den Saal, bevor das Gericht seine Meinung ändert."
-  ],
-  schuldig: [
-    "Die Beweislage ist erdrückend. Wie Ihr Mundgeruch, Herr Angeklagter.",
-    "Die Verteidigung war so überzeugend wie ein Toupet im Sturm.",
-    "Das Gericht hat in 30 Jahren nichts Erbärmlicheres gesehen. Und das Gericht hat Ihre Mutter kennengelernt.",
-    "Schuldig. Das Gericht hätte Sie auch ohne Beweise verurteilt. Aus Prinzip."
-  ],
-  kommentare: [
-    "Das Gericht hat auf Klowänden seriösere Aussagen gelesen.",
-    "Gelogen, aber mit Leidenschaft. Respekt.",
-    "Diese Aussage ist ein Verbrechen für sich.",
-    "Das Gericht nimmt das zu Protokoll und dann ins Altpapier.",
-    "Glaubwürdig wie ein Horoskop von einem Betrunkenen.",
-    "Zu viele Details. Das Gericht fragt sich, woher Sie das wissen.",
-    "Das ist keine Zeugenaussage, das ist ein Hilfeschrei.",
-    "Erschreckend präzise. Waren Sie dabei? Haben Sie mitgemacht?"
-  ],
-  intro: "Ruhe im Saal! Hier spricht Richter Gnadenlos. Heute wird nicht diskutiert, heute wird verurteilt. Jeder von euch ist verdächtig, einige von euch sind widerlich, und alle von euch sind schuldig, bis ich etwas anderes sage. Die Verhandlung ist eröffnet!",
-  twists: {
-    normal: { name: "Ordentliches Verfahren", text: "Ganz normale Verhandlung. Noch." },
-    bestochen: { name: "Bestechung!", text: "Einer der Zeugen wurde heimlich bestochen und muss den Angeklagten unauffällig entlasten. Bei Freispruch kassiert er 3 Punkte." },
-    doppelt: { name: "Doppelte Punkte", text: "Diese Runde zählt alles doppelt. Strengt euch an, ihr Versager." },
-    laune: { name: "Der Richter hat schlechte Laune", text: "Richter Gnadenlos hat heute Morgen in sein Müsli gekotzt. Erwartet keine Gnade." },
-    sammelklage: { name: "Sammelklage", text: "Finale! Die zwei Führenden stehen gemeinsam vor Gericht. Wer oben ist, fällt tief." }
-  },
-  titel: [
-    "Die goldene Lügenzunge", "Stammkunde der Justiz", "Zeuge ohne Gewissen", "Der ewige Verdächtige",
-    "Anwalt des Teufels", "Moralischer Totalschaden", "Unschuldslamm mit Vorstrafen", "Der Kronzeuge"
-  ]
+  urteile_schuldig: ["Die Beweislage ist erdrückend. Wie Ihr Mundgeruch.", "Die Verteidigung war so überzeugend wie ein Toupet im Sturm.", "Das Gericht hätte Sie auch ohne Beweise verurteilt. Aus Prinzip."],
+  urteile_frei: ["Mangels Beweisen frei. Aber das Gericht weiß Bescheid.", "Freispruch. Bitte verlassen Sie den Saal, bevor das Gericht seine Meinung ändert.", "Frei. Die Geschworenen waren zu dumm für eine Verurteilung."],
+  intro: "Ruhe im Saal! Hier spricht Richter Gnadenlos. Die Regeln sind einfach. Einer von euch wird angeklagt. Ob er es wirklich war, weiß nur er selbst. Und ein Insider unter euch Geschworenen. Ihr anderen müsst es im Kreuzverhör herausfinden. Schaut heimlich auf eure Handys. Und lügt mich nicht an. Doch. Lügt. Die Verhandlung ist eröffnet!",
+  titel: ["Die goldene Lügenzunge", "Stammkunde der Justiz", "Der Unbestechliche", "Der ewige Verdächtige", "Anwalt des Teufels", "Moralischer Totalschaden", "Unschuldslamm mit Vorstrafen", "Der Pokerface-Kriminelle"]
 };

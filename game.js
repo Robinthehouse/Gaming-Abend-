@@ -36,9 +36,9 @@ if (params.has("r")) phoneMain(); else hostMain();
    HOST (Fernseher / Laptop)
    ===================================================================== */
 function hostMain() {
-  let S = load("kig_host", null);
+  let S = load("kig_host2", null);
   let client = null, skipFn = null, live = null, liveTimer = null, voice = null;
-  const persist = () => save("kig_host", S);
+  const persist = () => save("kig_host2", S);
 
   function newState() {
     const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";

@@ -5,6 +5,7 @@ window.AI = (function () {
   let mode = localStorage.getItem("kig_ai_mode") || "puter";
   let apiKey = localStorage.getItem("kig_ai_key") || "";
   let puterLoading = null;
+  let puterDead = false, puterFails = 0;
 
   const PERSONA = `Du bist "Richter Gnadenlos", der KI-Richter einer TV-Gerichtsshow auf einem privaten Spieleabend.
 Die Spieler sind langjährige Freunde, Männer zwischen 30 und 36, alle erwachsen, sie trinken etwas und WOLLEN es derbe:
@@ -50,8 +51,18 @@ Du sprichst Deutsch, theatralisch, kurz und schlagfertig wie ein Showrichter. De
       const j = await r.json();
       return (j.content || []).map(b => b.text || "").join("");
     }
+    if (puterDead) throw new Error("Puter-Guthaben leer");
     await loadPuter();
-    const resp = await window.puter.ai.chat(PERSONA + "\n\n---\n\n" + prompt, { model: MODEL_PUTER });
+    let resp;
+    try {
+      resp = await withTimeout(window.puter.ai.chat(PERSONA + "\n\n---\n\n" + prompt, { model: MODEL_PUTER }), 40000);
+      puterFails = 0;
+    } catch (e) {
+      const msg = JSON.stringify(e && (e.message || e.error || e)) || "";
+      puterFails++;
+      if (/fund|balance|insufficient|credit|upgrade|limit/i.test(msg) || puterFails >= 2) puterDead = true;
+      throw e;
+    }
     const c = resp && resp.message ? resp.message.content : resp;
     if (typeof c === "string") return c;
     if (Array.isArray(c)) return c.map(b => (typeof b === "string" ? b : b.text || "")).join("");
@@ -70,9 +81,11 @@ Du sprichst Deutsch, theatralisch, kurz und schlagfertig wie ein Showrichter. De
   }
 
   async function test() {
+    puterDead = false; puterFails = 0;
     const j = await askJSON('Sag in einem kurzen, fiesen Satz Hallo zur Runde. Format: {"satz":"..."}', 45000);
     return j.satz || "Bereit.";
   }
 
-  return { setMode, setKey, get mode() { return mode; }, get key() { return apiKey; }, askJSON, test, loadPuter };
+  function setModeReset(m) { puterDead = false; puterFails = 0; setMode(m); }
+  return { setMode: setModeReset, get puterDead() { return puterDead; }, setKey, get mode() { return mode; }, get key() { return apiKey; }, askJSON, test, loadPuter };
 })();

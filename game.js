@@ -83,18 +83,12 @@ function hostMain() {
   const wahwah = () => seq([392, 370, 349, 262], 0.45, "sawtooth");
   const blip = () => seq([880], 0.08, "sine");
   let roll = null;
+  // Leiser Herzschlag während der Richter nachdenkt (ersetzt den Trommelwirbel)
   function drumroll(on) {
-    try {
-      if (!on) { if (roll) { roll.g.gain.setTargetAtTime(0, actx().currentTime, 0.05); roll.s.stop(actx().currentTime + 0.3); roll = null; } return; }
-      if (roll) return;
-      const c = actx(); const s = c.createBufferSource(); s.buffer = noise(c, 2); s.loop = true;
-      const f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 180; f.Q.value = 0.7;
-      const g = c.createGain(); g.gain.value = 0.0;
-      const lfo = c.createOscillator(); lfo.frequency.value = 17; const lg = c.createGain(); lg.gain.value = 0.35;
-      lfo.connect(lg).connect(g.gain); lfo.start();
-      s.connect(f).connect(g).connect(c.destination); s.start();
-      roll = { s, g };
-    } catch (e) {}
+    if (!on) { clearInterval(roll); roll = null; return; }
+    if (roll) return;
+    const beat = () => { try { const c = actx(); [0, 0.22].forEach((d, i) => { const t = c.currentTime + d; const o = c.createOscillator(), g = c.createGain(); o.frequency.setValueAtTime(i ? 55 : 65, t); o.frequency.exponentialRampToValueAtTime(35, t + 0.18); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(i ? 0.25 : 0.35, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.3); }); } catch (e) {} };
+    beat(); roll = setInterval(beat, 1100);
   }
 
   function pickVoice() {
@@ -115,11 +109,12 @@ function hostMain() {
     if (!S.voice || !window.speechSynthesis) { setTalking(true); return wait(readMs(text)).then(() => setTalking(false)); }
     return new Promise(res => {
       speechSynthesis.cancel();
-      const parts = text.match(/[^.!?]+[.!?]*/g) || [text];
+      const parts = chunkText(text);
+      const ka = setInterval(() => { try { if (speechSynthesis.speaking && !speechSynthesis.paused) { speechSynthesis.pause(); speechSynthesis.resume(); } } catch (e) {} }, 9000);
       let i = 0, finished = false, safety;
-      const fin = () => { if (finished) return; finished = true; clearTimeout(safety); try { speechSynthesis.cancel(); } catch (e) {} setTalking(false); if (skipFn === fin) skipFn = null; res(); };
+      const fin = () => { if (finished) return; finished = true; clearTimeout(safety); clearInterval(ka); try { speechSynthesis.cancel(); } catch (e) {} setTalking(false); if (skipFn === fin) skipFn = null; res(); };
       skipFn = fin;
-      safety = setTimeout(fin, readMs(text) * 1.6 + 6000);
+      safety = setTimeout(fin, readMs(text) * 2.2 + 10000);
       setTalking(true);
       const next = () => {
         if (finished) return;
@@ -134,6 +129,20 @@ function hostMain() {
     });
   }
   function skip() { if (skipFn) skipFn(); }
+  // Lange Texte (v. a. diktierte ohne Punkt) in kurze Stücke teilen, sonst bricht Chrome die Sprachausgabe ab
+  function chunkText(text) {
+    const out = [];
+    (text.match(/[^.!?]+[.!?]*/g) || [text]).forEach(sen => {
+      sen = sen.trim(); if (!sen) return;
+      while (sen.length > 160) {
+        let cut = Math.max(sen.lastIndexOf(",", 160), sen.lastIndexOf(" ", 160));
+        if (cut < 60) cut = 160;
+        out.push(sen.slice(0, cut + 1)); sen = sen.slice(cut + 1).trim();
+      }
+      if (sen) out.push(sen);
+    });
+    return out.length ? out : [text];
+  }
 
   /* ---------- Netzwerk ---------- */
   const T = () => PREFIX + S.code;
@@ -297,12 +306,27 @@ function hostMain() {
     </div>
     <div class="ctrl"><button id="bskip">Weiter</button><button id="bsnd">${S.voice ? "Stimme an" : "Stimme aus"}</button><button id="bfs">Vollbild</button></div>`;
     document.getElementById("bskip").onclick = skip;
+    fitObs = null; watchStage();
     document.getElementById("bsnd").onclick = e => { S.voice = !S.voice; e.target.textContent = S.voice ? "Stimme an" : "Stimme aus"; if (!S.voice) speechSynthesis.cancel(); persist(); };
     document.getElementById("bfs").onclick = () => { try { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen(); } catch (e) {} };
   }
   document.addEventListener("keydown", e => { if (!document.getElementById("stage")) return; if (["Space", "Enter", "ArrowRight"].includes(e.code)) { if (document.activeElement && document.activeElement.tagName === "BUTTON" && e.code !== "ArrowRight") return; e.preventDefault(); skip(); } });
 
   const stage = () => document.getElementById("stage");
+  // Inhalt automatisch verkleinern, bis alles auf den Bildschirm passt
+  function fitStage() {
+    const st = stage(); if (!st) return;
+    st.style.zoom = 1;
+    let z = 1;
+    while (st.scrollHeight > st.clientHeight + 2 && z > 0.5) { z -= 0.05; st.style.zoom = z; }
+  }
+  let fitObs = null;
+  function watchStage() {
+    const st = stage(); if (!st || fitObs) return;
+    fitObs = new MutationObserver(() => requestAnimationFrame(fitStage));
+    fitObs.observe(st, { childList: true, subtree: true, characterData: true });
+    window.addEventListener("resize", fitStage);
+  }
   const P = pid => S.players[pid] || { pid, name: "?", score: 0 };
   const names = pids => pids.map(p => P(p).name).join(" und ");
   function joinURL() { return location.origin + location.pathname + "?r=" + S.code + "&b=" + S.b + (OVERRIDE ? "&broker=" + encodeURIComponent(OVERRIDE) : ""); }

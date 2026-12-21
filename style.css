@@ -231,3 +231,33 @@ details.secret h2,details.card h2{margin:10px 0 6px}
 .akte ul{margin:6px 0 0 18px;padding:0}
 .akte li{margin:4px 0}
 .opt[data-o] b{color:var(--gold);margin-right:6px}
+/* v14: Startbild neu */
+body.host{overflow:hidden}
+body.inlobby .ctrl #bskip{display:none}
+.ctrl{max-width:calc(100vw - 36px)}
+.lobby2{display:grid;grid-template-columns:auto minmax(0,1fr);gap:clamp(24px,3.5vw,56px);align-items:center}
+.qrcard{background:#fffaf0;color:#1c0306;border-radius:22px;padding:clamp(14px,1.6vw,24px);box-shadow:0 30px 80px #000a,0 0 0 6px rgba(245,197,66,.55);display:flex;flex-direction:column;gap:10px;align-items:center;transform:rotate(-1.5deg)}
+.qrcard .qrlabel{font-family:Anton,sans-serif;font-size:clamp(20px,2vw,32px);letter-spacing:.04em;text-transform:uppercase;color:#6b0f1c}
+.qrcard .qr{padding:0;background:none;box-shadow:none;width:min(46vh,30vw,420px)}
+.qrcard .qrfoot{display:flex;flex-direction:column;align-items:center;font-size:clamp(12px,1vw,15px);opacity:.75;text-align:center}
+.qrcard .qrfoot b{font-size:1.4em;letter-spacing:.12em;color:#6b0f1c}
+.lobbyside{display:flex;flex-direction:column;gap:clamp(10px,1.6vh,18px);min-width:0;min-height:0}
+.modebadge{align-self:flex-start;background:rgba(245,197,66,.15);border:1px solid rgba(245,197,66,.6);color:var(--gold);font-weight:800;font-size:clamp(13px,1vw,16px);padding:6px 14px;border-radius:999px;letter-spacing:.04em;text-transform:uppercase}
+.lobbyh{font-family:Anton,sans-serif;font-size:clamp(34px,min(4.4vw,9vh),96px)!important;line-height:.95;margin:0;text-shadow:0 4px 24px #000}
+.lobbyh span{color:var(--gold)}
+.lobbycount{font-size:clamp(17px,1.5vw,24px);font-weight:700;opacity:.9}
+.lobby2 .lineup{max-height:34vh;overflow:auto;gap:10px;padding:4px}
+.lobby2 .mug{width:clamp(64px,min(6vw,11vh),110px)}
+.lobby2 .mug .ph{font-size:30px}
+.lobby2 .mug .nm{font-size:14px}
+.lobbyact{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.lobbyact #bstart{font-size:clamp(18px,1.6vw,26px);min-height:clamp(52px,7vh,72px);padding:12px 34px;box-shadow:0 10px 40px #0009}
+.lobbyact #bstart:disabled{opacity:.45}
+.linkbtn{background:none;border:none;color:var(--ink);opacity:.55;font-weight:600;min-height:0;padding:6px;box-shadow:none;text-decoration:underline;font-size:14px}
+.linkbtn:hover{opacity:.9}
+@media (max-width:900px){.lobby2{grid-template-columns:1fr}.qrcard{transform:none}}
+.lobby2 .kick{position:relative}
+.lobby2 .mug .sc{display:none}
+.kx{position:absolute;top:-6px;right:-6px;width:26px;height:26px;min-height:0;padding:0;border-radius:50%;background:#1c0306;color:#fff;border:1px solid rgba(255,255,255,.5);font-size:16px;line-height:1;opacity:.55;box-shadow:none}
+.kx:hover{opacity:1;background:var(--red)}
+body.inlobby .stage{padding-bottom:84px}

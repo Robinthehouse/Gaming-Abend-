@@ -360,19 +360,26 @@ function hostMain() {
     const st = stage(); if (!st) return;
     renderSteps();
     if (S.phase === "lobby") {
+      document.body.classList.add("host", "inlobby");
+      setBg("saal");
       let qr = "";
       try { const q = qrcode(0, "M"); q.addData(joinURL()); q.make(); qr = `<img src="${q.createDataURL(8, 0)}" alt="QR-Code">`; } catch (e) { qr = "QR fehlt"; }
       const n = S.order.length;
-      st.innerHTML = `<div class="kicker">Alle Angeklagten bitte einchecken</div>
-        <h1>Handy raus.<br>QR scannen.</h1>
-        <div class="lobby"><div><div class="qr">${qr}</div><div class="url">${esc(joinURL())}</div></div>
-        <div><div class="lineup">${S.order.map(pid => `<div class="kick">${mugHTML(P(pid))}<button class="ghost kb" data-kick="${esc(pid)}">Entfernen</button></div>`).join("") || `<div class="say">Noch niemand da. Feiglinge.</div>`}</div></div></div>
-        <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button id="bstart" ${n < 3 ? "disabled" : ""} style="font-size:22px">Verhandlung starten (${n} Spieler)</button>
-        <button id="bbot" class="ghost">Testspieler hinzufügen</button><span class="small">${n < 3 ? "Mindestens 3 Spieler" : ""}</span></div>`;
+      const shortUrl = (location.host + location.pathname).replace(/\/$/, "");
+      st.innerHTML = `<div class="lobby2">
+        <div class="qrcard"><div class="qrlabel">Scannen &amp; einchecken</div><div class="qr">${qr}</div>
+          <div class="qrfoot"><span>${esc(shortUrl)}</span><span>Raum <b>${esc(S.code)}</b></span></div></div>
+        <div class="lobbyside">
+          <div class="modebadge">${K() ? "Krimi-Modus · echte Fälle" : "Witz-Modus · erfundene Fälle"}</div>
+          <h1 class="lobbyh">Handy raus.<br><span>QR scannen.</span></h1>
+          <div class="lobbycount">${n ? `${n} ${n === 1 ? "Person" : "Personen"} im Saal` : "Noch niemand da. Feiglinge."}</div>
+          <div class="lineup">${S.order.map(pid => `<div class="kick">${mugHTML(P(pid))}<button class="kx" title="Entfernen" aria-label="${esc(P(pid).name)} entfernen" data-kick="${esc(pid)}">×</button></div>`).join("")}</div>
+          <div class="lobbyact"><button id="bstart" ${n < 3 ? "disabled" : ""}>Verhandlung starten</button>
+            <span class="small">${n < 3 ? `Noch ${3 - n} ${3 - n === 1 ? "Person" : "Personen"} bis zum Start` : "Alle da? Dann los."}</span>
+            <button id="bbot" class="linkbtn">+ Testspieler</button></div>
+        </div></div>`;
       document.getElementById("bstart").onclick = () => runGame();
-      let fb = document.getElementById("bstart2");
-      if (!fb) { fb = document.createElement("button"); fb.id = "bstart2"; fb.className = "startfix"; document.body.appendChild(fb); }
-      fb.textContent = `Verhandlung starten (${n})`; fb.disabled = n < 3; fb.onclick = () => runGame();
+      const old = document.getElementById("bstart2"); if (old) old.remove();
       document.getElementById("bbot").onclick = addBot;
       st.querySelectorAll("[data-kick]").forEach(b => b.onclick = () => { const pid = b.dataset.kick; delete S.players[pid]; S.order = S.order.filter(p => p !== pid); S.kicked = (S.kicked || []).concat(pid); refreshStage(); broadcast(); });
     }
@@ -437,7 +444,7 @@ function hostMain() {
     const st = stepOf(S.phase), t = turnInfo();
     el.innerHTML = S.round && st >= 0 ? `<span class="steps">${STEPS.map((x, i) => `<span class="${i === st ? "on" : i < st ? "past" : ""}">${x}</span>`).join("")}</span><span class="turn">${esc(t.text)}</span>` : (S.phase === "final" ? "Finale" : "");
   }
-  function setPhase(ph) { S.phase = ph; S.bgNow = BG[ph]; setBg(BG[ph]); renderSteps(); broadcast(); }
+  function setPhase(ph) { document.body.classList.toggle("inlobby", ph === "lobby"); S.phase = ph; S.bgNow = BG[ph]; setBg(BG[ph]); renderSteps(); broadcast(); }
   function startLive(sec) { live = { end: Date.now() + sec * 1000 }; }
   function updateLive() {
     const tm = document.getElementById("tmr");

@@ -219,3 +219,15 @@ details.secret h2,details.card h2{margin:10px 0 6px}
 .lobby .mug{width:clamp(70px,6.5vw,110px)}
 .lobby .mug .ph{font-size:34px}
 .lobby .mug .nm{font-size:14px}
+/* v13: Punktetabelle am TV, Fallakte am Handy */
+.liveboard{position:absolute;top:14px;left:16px;right:16px;z-index:3;background:rgba(10,2,4,.62);border:1px solid rgba(245,197,66,.35);border-radius:14px;padding:8px 12px;display:grid;grid-template-columns:1fr 1fr;column-gap:14px;row-gap:2px;font-size:clamp(12px,1vw,16px);backdrop-filter:blur(4px)}
+.liveboard .lbh{grid-column:1/-1;color:var(--gold);font-weight:800;font-size:.85em;letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+.liveboard .lbr{display:flex;justify-content:space-between;gap:6px;white-space:nowrap;overflow:hidden}
+.liveboard .lbr span{overflow:hidden;text-overflow:ellipsis}
+.liveboard .lbr.top{color:var(--gold)}
+.liveboard small{color:var(--green);font-size:.8em}
+.akte summary,.secret summary{cursor:pointer}
+.akte h3{margin:10px 0 2px;color:var(--gold)}
+.akte ul{margin:6px 0 0 18px;padding:0}
+.akte li{margin:4px 0}
+.opt[data-o] b{color:var(--gold);margin-right:6px}

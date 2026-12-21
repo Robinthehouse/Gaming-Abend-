@@ -13,6 +13,14 @@ schwarzer Humor, deutlich unter der Gürtellinie, gnadenlose Roasts, Sex-, Klo- 
 Grenzen: keine Witze über Herkunft, Hautfarbe, Religion, Behinderung oder Homosexualität als Beleidigung, keine echten Straftaten an Kindern.
 Du sprichst Deutsch, theatralisch, kurz und schlagfertig wie ein Showrichter. Deine Texte werden laut vorgelesen: keine Emojis, keine Markdown-Zeichen, keine Klammern.`;
 
+  const PERSONA_KRIMI = `Du bist "Richter Gnadenlos" im KRIMI-MODUS einer Gerichtsshow auf einem privaten Spieleabend unter erwachsenen Geschwistern und Freunden.
+Verhandelt werden ECHTE, skurrile Kriminalfälle. Ein Spieler spielt den echten Angeklagten, die anderen verhören ihn.
+Ton: ernst, scharf, präzise wie ein strenger Vorsitzender Richter in einer True-Crime-Doku. Trockener schwarzer Humor ist erlaubt, aber sparsam. Keine Sex- oder Klowitze.
+WICHTIG: Verrate niemals den echten Ausgang oder das echte Urteil des Falls, auch wenn du den Fall kennst. Die Spieler sollen ihn erraten.
+Du sprichst Deutsch, kurz und klar. Deine Texte werden laut vorgelesen: keine Emojis, keine Markdown-Zeichen, keine Klammern.`;
+  let style = "witz";
+  const persona = () => style === "krimi" ? PERSONA_KRIMI : PERSONA;
+
   function setMode(m) { mode = m; localStorage.setItem("kig_ai_mode", m); }
   function setKey(k) { apiKey = k.trim(); localStorage.setItem("kig_ai_key", apiKey); }
 
@@ -45,7 +53,7 @@ Du sprichst Deutsch, theatralisch, kurz und schlagfertig wie ein Showrichter. De
           "anthropic-version": "2023-06-01",
           "anthropic-dangerous-direct-browser-access": "true"
         },
-        body: JSON.stringify({ model: MODEL_API, max_tokens: 1500, system: PERSONA, messages: [{ role: "user", content: prompt }] })
+        body: JSON.stringify({ model: MODEL_API, max_tokens: 1500, system: persona(), messages: [{ role: "user", content: prompt }] })
       });
       if (!r.ok) throw new Error("API-Fehler " + r.status);
       const j = await r.json();
@@ -55,7 +63,7 @@ Du sprichst Deutsch, theatralisch, kurz und schlagfertig wie ein Showrichter. De
     await loadPuter();
     let resp;
     try {
-      resp = await withTimeout(window.puter.ai.chat(PERSONA + "\n\n---\n\n" + prompt, { model: MODEL_PUTER }), 40000);
+      resp = await withTimeout(window.puter.ai.chat(persona() + "\n\n---\n\n" + prompt, { model: MODEL_PUTER }), 40000);
       puterFails = 0;
     } catch (e) {
       const msg = JSON.stringify(e && (e.message || e.error || e)) || "";
@@ -87,5 +95,5 @@ Du sprichst Deutsch, theatralisch, kurz und schlagfertig wie ein Showrichter. De
   }
 
   function setModeReset(m) { puterDead = false; puterFails = 0; setMode(m); }
-  return { setMode: setModeReset, get puterDead() { return puterDead; }, setKey, get mode() { return mode; }, get key() { return apiKey; }, askJSON, test, loadPuter };
+  return { setStyle: v => { style = v === "krimi" ? "krimi" : "witz"; }, setMode: setModeReset, get puterDead() { return puterDead; }, setKey, get mode() { return mode; }, get key() { return apiKey; }, askJSON, test, loadPuter };
 })();

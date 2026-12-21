@@ -25,6 +25,27 @@ function connect(idx) {
   });
 }
 
+// Stimmen pro Spieler: verstellte Browserstimmen
+const VOICES = [
+  { id: "normal", label: "Ganz normal", pitch: 1, rate: 1, v: 0 },
+  { id: "bass", label: "Bass-Boss", pitch: 0.3, rate: 0.85, v: 1 },
+  { id: "maus", label: "Mickymaus", pitch: 2, rate: 1.3, v: 0 },
+  { id: "opa", label: "Opa Hans", pitch: 0.6, rate: 0.7, v: 2 },
+  { id: "hektik", label: "Hektiker auf Koffein", pitch: 1.4, rate: 1.7, v: 1 },
+  { id: "schnarch", label: "Schnarchnase", pitch: 0.8, rate: 0.6, v: 0 },
+  { id: "diva", label: "Drama-Diva", pitch: 1.7, rate: 0.9, v: 2 },
+  { id: "roboter", label: "Roboter", pitch: 0.1, rate: 1.1, v: 3 }
+];
+const voiceOf = id => VOICES.find(x => x.id === id) || VOICES[0];
+// Figur im Gerichtssaal: Selfie als Kopf auf gezeichnetem Körper
+function figHTML(p, role, extra) {
+  const ph = p && p.photo ? `<img src="${esc(p.photo)}" alt="">` : `<span>${esc((p && p.name || "?").slice(0, 1).toUpperCase())}</span>`;
+  const body = role === "def"
+    ? `<path d="M10 90 Q12 40 50 34 Q88 40 90 90Z" fill="#f07a1a"/><path d="M14 58h72M12 72h76M12 86h76" stroke="#1c0306" stroke-width="5" opacity=".75"/><path d="M38 36 L50 52 L62 36" fill="#e06810" stroke="#1c0306" stroke-width="2"/>`
+    : `<path d="M10 90 Q12 40 50 34 Q88 40 90 90Z" fill="#1d1a24"/><path d="M38 36 L50 62 L62 36Z" fill="#fff"/><path d="M47 42 L53 42 L55 64 L50 70 L45 64Z" fill="${["#c8102e", "#ffd400", "#1f6feb", "#2ea043"][(p && p.name || "").length % 4]}"/><path d="M38 36 L30 90 M62 36 L70 90" stroke="#0c0a10" stroke-width="3"/>`;
+  return `<div class="fig ${role || ""} ${extra || ""}" data-pid="${esc(p && p.pid)}"><div class="bub"></div><div class="fhead">${ph}</div><svg class="fbody" viewBox="0 30 100 60" aria-hidden="true">${body}</svg><div class="fnm">${esc(p && p.name)}</div></div>`;
+}
+window.figHTML = figHTML;
 function mugHTML(p, cls) {
   const ph = p && p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc((p && p.name || "?").slice(0, 1).toUpperCase());
   return `<div class="mug ${cls || ""}" data-pid="${esc(p && p.pid)}"><div class="ph">${ph}</div><div class="nm">${esc(p && p.name)}</div>${p && p.score != null && cls !== "big" ? `<div class="sc">${p.score} Pkt</div>` : ""}</div>`;
@@ -107,24 +128,28 @@ function hostMain() {
   function wait(ms) {
     return new Promise(r => { let t; const done = () => { clearTimeout(t); if (skipFn === done) skipFn = null; r(); }; t = setTimeout(done, ms); skipFn = done; });
   }
-  function speak(text) {
+  function speak(text, who) {
     text = String(text || "").replace(/[*_#"„“]/g, "");
-    if (!S.voice || !window.speechSynthesis) { setTalking(true); return wait(readMs(text)).then(() => setTalking(false)); }
+    const pv = who ? voiceOf(P(who).voice) : null;
+    const talk = on => { if (who) { document.querySelectorAll(`.fig[data-pid="${CSS.escape(who)}"]`).forEach(f => { f.classList.toggle("talk", on); const b = f.querySelector(".bub"); if (b) { b.textContent = on ? text : ""; b.classList.toggle("on", on); } }); } else setTalking(on); };
+    if (!S.voice || !window.speechSynthesis) { talk(true); return wait(readMs(text)).then(() => talk(false)); }
     return new Promise(res => {
       speechSynthesis.cancel();
       const parts = chunkText(text);
       const ka = setInterval(() => { try { if (speechSynthesis.speaking && !speechSynthesis.paused) { speechSynthesis.pause(); speechSynthesis.resume(); } } catch (e) {} }, 9000);
       let i = 0, finished = false, safety;
-      const fin = () => { if (finished) return; finished = true; clearTimeout(safety); clearInterval(ka); try { speechSynthesis.cancel(); } catch (e) {} setTalking(false); if (skipFn === fin) skipFn = null; res(); };
+      const fin = () => { if (finished) return; finished = true; clearTimeout(safety); clearInterval(ka); try { speechSynthesis.cancel(); } catch (e) {} talk(false); if (skipFn === fin) skipFn = null; res(); };
       skipFn = fin;
       safety = setTimeout(fin, readMs(text) * 2.2 + 10000);
-      setTalking(true);
+      talk(true);
+      const dv = window.speechSynthesis ? speechSynthesis.getVoices().filter(v => /^de/i.test(v.lang)) : [];
+      const pvoice = pv ? (dv[pv.v % Math.max(1, dv.length)] || voice) : voice;
       const next = () => {
         if (finished) return;
         if (i >= parts.length) return fin();
         const p = parts[i++].trim(); if (!p) return next();
         const u = new SpeechSynthesisUtterance(p);
-        u.lang = "de-DE"; if (voice) u.voice = voice; u.rate = 1.02; u.pitch = 0.8;
+        u.lang = "de-DE"; if (pvoice) u.voice = pvoice; u.rate = pv ? pv.rate : 1.02; u.pitch = pv ? pv.pitch : 0.8;
         u.onend = () => setTimeout(next, 120); u.onerror = () => setTimeout(next, 50);
         speechSynthesis.speak(u);
       };
@@ -161,6 +186,7 @@ function hostMain() {
       voted: Object.keys(rd.votes || {}),
       left: live && live.end ? Math.max(0, live.end - Date.now()) : 0,
       lastPts: S.lastPts || {}, step: stepOf(S.phase), turn: turnInfo(), kicked: S.kicked || [],
+      objs: Object.keys(rd.objs || {}), bribes: Object.keys(rd.bribes || {}),
       krimi: K(), titel: c.titel || "", jahr: c.jahr || "", ort: c.ort || "",
       kopts: K() && c.optionen && ["vote", "deliberate", "verdict", "truth", "scores"].includes(S.phase) ? c.optionen : []
     };
@@ -183,8 +209,9 @@ function hostMain() {
       const photo = typeof m.photo === "string" && m.photo.startsWith("data:image/") && m.photo.length < 120000 ? m.photo : "";
       const p = S.players[pid];
       if ((S.kicked || []).includes(pid)) { if (!m.fresh) return; S.kicked = S.kicked.filter(x => x !== pid); }
-      if (p) { p.name = name; if (photo) p.photo = photo; }
-      else { if (S.order.length >= 12) return; S.players[pid] = { pid, name, photo, score: 0 }; S.order.push(pid); blip(); }
+      const vid = VOICES.some(x => x.id === m.voice) ? m.voice : "normal";
+      if (p) { p.name = name; if (photo) p.photo = photo; p.voice = vid; }
+      else { if (S.order.length >= 12) return; S.players[pid] = { pid, name, photo, score: 0, voice: vid }; S.order.push(pid); blip(); }
       refreshStage(); broadcast();
       if (rd && rd.roles && rd.roles[pid]) sendPrivate(pid, rd.roles[pid]);
     } else if (m.t === "stmt" && S.phase === "statement" && rd && m.round === S.round && rd.def === pid && !rd.stmt) {
@@ -201,6 +228,10 @@ function hostMain() {
     } else if (m.t === "vote" && S.phase === "vote" && rd && m.round === S.round && S.players[pid]) {
       rd.votes[pid] = { g: typeof m.g === "boolean" ? m.g : null, ins: typeof m.ins === "string" ? m.ins : null, o: Number.isInteger(m.o) && m.o >= 0 && m.o < 4 ? m.o : null, why: String(m.why || "").trim().slice(0, 140) };
       blip(); updateLive(); broadcast();
+    } else if (m.t === "obj" && rd && m.round === S.round && S.players[pid] && ["statement", "questions", "reply", "poll"].includes(S.phase) && !(rd.objs || {})[pid]) {
+      rd.objs = rd.objs || {}; rd.objs[pid] = 1; objection(pid); broadcast();
+    } else if (m.t === "bribe" && rd && m.round === S.round && S.players[pid] && S.phase === "vote" && !(rd.bribes || {})[pid]) {
+      rd.bribes = rd.bribes || {}; rd.bribes[pid] = 1; blip(); broadcast();
     } else if (m.t === "hello") {
       broadcast();
       if (rd && rd.roles && rd.roles[pid]) sendPrivate(pid, rd.roles[pid]);
@@ -389,7 +420,7 @@ function hostMain() {
   function addBot() {
     const nm = rnd(["Kevin", "Dennis", "Marco", "Sascha", "Timo", "Jens", "Basti", "Olli"]) + " (Bot)";
     const pid = "bot" + Math.random().toString(36).slice(2, 7);
-    S.players[pid] = { pid, name: nm, photo: "", score: 0, bot: true }; S.order.push(pid); refreshStage(); broadcast();
+    S.players[pid] = { pid, name: nm, photo: "", score: 0, bot: true, voice: rnd(VOICES).id }; S.order.push(pid); refreshStage(); broadcast();
   }
   function botAct() {
     const rd = S.rd; if (!rd) return;
@@ -450,7 +481,7 @@ function hostMain() {
     const tm = document.getElementById("tmr");
     if (tm && live) { const s = Math.ceil(Math.max(0, live.end - Date.now()) / 1000); tm.textContent = s; tm.classList.toggle("low", s <= 5); }
     const rd = S.rd; if (!rd) return;
-    document.querySelectorAll("#stage .jury .mug, #stage .lineup .mug").forEach(el => {
+    document.querySelectorAll("#stage .jury .mug, #stage .lineup .mug, #stage .jury2 .fig").forEach(el => {
       const pid = el.dataset.pid;
       const ok = S.phase === "vote" ? !!rd.votes[pid] : S.phase === "questions" ? !!(rd.qs && rd.qs[pid]) : S.phase === "poll" ? !!(rd.polls && rd.polls[pid]) : true;
       el.classList.toggle("done", ok); el.classList.toggle("wait", !ok);
@@ -575,8 +606,17 @@ luegen_note: 1 bis 10, wie gut der Angeklagte gelogen oder sich verteidigt hat.`
   }
 
   function banner(t, sub) { return `<div class="banner"><h1>${esc(t)}</h1>${sub ? `<div class="kicker">${esc(sub)}</div>` : ""}</div>`; }
-  function dock(def) { return `<div class="dock">${mugHTML(P(def), "big")}<div class="dockbox">ANKLAGEBANK</div></div>`; }
-  function jurybox(jur, status) { return `<div class="jury"><div class="lineup">${jur.map(p => mugHTML(P(p), status ? "wait" : "")).join("")}</div><div class="jurybench">GESCHWORENE</div></div>`; }
+  function dock(def) { return `<div class="witness">${figHTML(P(def), "def", S.phase === "statement" ? "walkin" : "")}<div class="wbox">${esc(P(def).name)}<small>Zeugenstand</small></div></div>`; }
+  function jurybox(jur, status) { return `<div class="jury2"><div class="jrow">${jur.map(p => figHTML(P(p), "jury", status ? "wait" : "")).join("")}</div><div class="jbench">GESCHWORENE</div></div>`; }
+  function courtroom(def, jur, status) { return `<div class="court">${dock(def)}${jurybox(jur, status)}</div>`; }
+  // Einspruch vom Handy
+  const OBJ_LINES = ["Einspruch zur Kenntnis genommen. Und abgelehnt.", "Stattgegeben. Weil ich gerade gute Laune habe.", "Einspruch? Setzen Sie sich, bevor ich Sie einsperre.", "Abgelehnt. Aber hübsch geschrien.", "Stattgegeben. Der Angeklagte möge sich schämen."];
+  async function objection(pid) {
+    gavel(2); flash();
+    const el = document.createElement("div"); el.className = "objbanner"; el.innerHTML = `<b>EINSPRUCH!</b><span>${esc(P(pid).name)}</span>`;
+    document.body.appendChild(el); setTimeout(() => el.remove(), 3200);
+    try { if (S.voice && window.speechSynthesis && !speechSynthesis.speaking) { const u = new SpeechSynthesisUtterance(rnd(OBJ_LINES)); u.lang = "de-DE"; if (voice) u.voice = voice; u.pitch = 0.8; speechSynthesis.speak(u); } } catch (e) {}
+  }
   function rmTimer() { const t = document.getElementById("tmr"); if (t) t.remove(); }
   function meter(n) { const col = n >= 7 ? "var(--green)" : n >= 4 ? "var(--gold)" : "var(--red)"; return `<div class="meter"><span>Glaubwürdigkeit</span><div class="track"><div class="mfill" data-w="${n * 10}" style="width:0;background:${col}"></div></div><b style="color:${col}">${n}/10</b></div>`; }
   async function judgeComment(rd, when) {
@@ -596,7 +636,7 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
     drumroll(false);
     if (!txt) { note = 2 + Math.floor(Math.random() * 7); txt = rnd(["Das Gericht hat schon überzeugendere Ausreden von Dreijährigen gehört.", "Interessant. Gelogen, aber interessant.", "Ich glaube Ihnen kein Wort. Aber ich glaube auch den Geschworenen nichts.", "Hmm. Das klingt fast plausibel. Fast."]); }
     rd.cred.push(note);
-    stage().innerHTML = banner("Der Richter meint", "") + dock(rd.def) + meter(note) + `<div class="panel"><div class="say">${esc(txt)}</div></div>`;
+    stage().innerHTML = banner("Der Richter meint", "") + courtroom(rd.def, S.order.filter(p => p !== rd.def)) + meter(note) + `<div class="panel"><div class="say">${esc(txt)}</div></div>`;
     requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll(".mfill").forEach(f => f.style.width = f.dataset.w + "%")));
     gavel(1); setAngry(note <= 4);
     await speak(`Glaubwürdigkeit: ${note} von 10. ${txt}`);
@@ -704,7 +744,7 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
     rd.log = []; rd.cred = []; rd.stmt = ""; rd.qs = {}; rd.qlist = []; rd.reply = ""; rd.polls = {};
     rd.qopts = shuffle(c.fragen).slice(0, 4);
     setPhase("statement");
-    stage().innerHTML = banner("Die Aussage", "Der Angeklagte tritt vor") + dock(def) +
+    stage().innerHTML = banner("Die Aussage", "Der Angeklagte tritt in den Zeugenstand") + courtroom(def, jurors) +
       `<div class="panel"><div class="say" id="st">${esc(defName)} erzählt am Handy, was an diesem Abend wirklich passiert ist<span class="dots"></span></div></div><div class="timer" id="tmr">120</div>`;
     speak(`${defName}, treten Sie vor. Erzählen Sie dem Gericht, was an diesem Abend wirklich passiert ist. Und lügen Sie gut.`);
     botAct();
@@ -713,7 +753,7 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
     rd.log.push(`Aussage von ${defName}: ${rd.stmt || "(schweigt)"}`);
     const stEl = document.getElementById("st"); if (stEl) stEl.textContent = rd.stmt || "Der Angeklagte schweigt.";
     rmTimer();
-    await speak(rd.stmt ? `${defName} sagt: ${rd.stmt}` : "Der Angeklagte schweigt. Das Gericht ist nicht amüsiert.");
+    if (rd.stmt) { await speak(`${defName} sagt:`); await speak(rd.stmt, def); } else await speak("Der Angeklagte schweigt. Das Gericht ist nicht amüsiert.");
     await judgeComment(rd, "direkt nach der ersten Aussage des Angeklagten");
 
     // Fragerunden
@@ -723,7 +763,7 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
       rd.qs = {}; rd.qlist = []; rd.reply = ""; rd.polls = {}; rd.qround = q;
       if (q > 1) rd.qopts = shuffle(c.fragen).slice(0, 4);
       setPhase("questions");
-      stage().innerHTML = banner(`Fragerunde ${q} von ${maxQ}`, "Die Geschworenen haben das Wort") + jurybox(jurors) +
+      stage().innerHTML = banner(`Fragerunde ${q} von ${maxQ}`, "Die Geschworenen haben das Wort") + courtroom(def, jurors, true) +
         `<div class="say">Schickt eure Frage oder euren Senf an ${esc(defName)}. Tippen oder einsprechen. Danach muss er jede Frage einzeln beantworten.</div><div class="timer" id="tmr">90</div>`;
       speak(q === 1 ? "Die Geschworenen haben das Wort. Schickt eure Fragen. Jetzt." : "Nächste Fragerunde. Bohrt nach, er windet sich.");
       botAct();
@@ -736,11 +776,14 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
         rd.qidx = i + 1; rd.reply = "";
         setPhase("reply");
         stage().innerHTML = banner(`Frage ${i + 1} von ${rd.qlist.length}`, `${x.name} fragt · ${defName} antwortet am Handy`) +
-          `<div class="defs small2">${mugHTML(P(x.pid), "big")}<h2 style="color:var(--gold)">fragt</h2>${mugHTML(P(def), "big")}</div>
-          <div class="panel"><div class="ev">Frage von ${esc(x.name)}</div><div class="say">${esc(x.text)}</div></div>
+          courtroom(def, jurors) +
+          `<div class="panel"><div class="ev">Frage von ${esc(x.name)}</div><div class="say">${esc(x.text)}</div></div>
           <div class="say" id="st" style="color:var(--gold)">${esc(defName)} antwortet<span class="dots"></span></div><div class="timer" id="tmr">75</div>`;
         setAngry(x.pid === S.hate);
-        await speak((x.pid === S.hate ? `Ausgerechnet ${x.name}. Seufz. ` : x.pid === S.love ? `Mein Liebling ${x.name} fragt. ` : `${x.name} fragt. `) + x.text + ` ${defName}, antworten Sie.`);
+        document.querySelectorAll(`.jury2 .fig[data-pid="${CSS.escape(x.pid)}"]`).forEach(f => f.classList.add("asker"));
+        await speak(x.pid === S.hate ? `Ausgerechnet ${x.name}. Seufz.` : x.pid === S.love ? `Mein Liebling ${x.name} fragt.` : `${x.name} fragt.`);
+        await speak(x.text, x.pid);
+        await speak(`${defName}, antworten Sie.`);
         setAngry(false);
         botAct();
         await waitPhase(75, () => !!rd.reply, false);
@@ -749,14 +792,14 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
         rd.log.push(`Antwort von ${defName}: ${rd.reply || "(schweigt)"}`);
         const e2 = document.getElementById("st"); if (e2) { e2.textContent = rd.reply ? `${defName}: ${rd.reply}` : `${defName} schweigt.`; e2.style.color = "var(--ink)"; }
         rmTimer();
-        await speak(rd.reply ? `${defName} antwortet: ${rd.reply}` : "Schweigen. Sehr verdächtig.");
+        if (rd.reply) await speak(rd.reply, def); else await speak("Schweigen. Sehr verdächtig.");
         await wait(800);
       }
       rd.qidx = 0;
       if (rd.qlist.length) await judgeComment(rd, `nach Fragerunde ${q}. Fasse in einem Satz zusammen, wie er sich rausreden will, und sag dann klar, ob du ihm glaubst`);
       if (q < maxQ) {
         setPhase("poll");
-        stage().innerHTML = banner("Zwischenabstimmung", "Reicht euch das?") + jurybox(jurors, true) +
+        stage().innerHTML = banner("Zwischenabstimmung", "Reicht euch das?") + courtroom(def, jurors, true) +
           `<div class="say">${rd.krimi ? "Bereit für das Urteil oder weiter verhören?" : "Schuldig, unschuldig oder weiter verhören? Seid ihr euch nicht einig, geht es in die nächste Runde."}</div><div class="timer" id="tmr">30</div>`;
         speak(rd.krimi ? "Reicht euch das? Bereit für das Urteil, oder weiter verhören?" : "Reicht euch das? Schuldig, unschuldig, oder weiter verhören?");
         botAct();
@@ -809,6 +852,7 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
     const punished = convicted ? (guilty ? [def] : jurors.filter(p => rd.votes[p] && rd.votes[p].g === true)) : [];
     if (convicted && !guilty && !punished.length) punished.push(def);
     const strafe = punished.length ? v.strafe.replace(/\{X\}/g, names(punished)) : "";
+    const bribeLine = applyBribes(rd, pts);
     Object.keys(pts).forEach(p => { if (S.players[p]) S.players[p].score += pts[p]; });
     S.lastPts = pts;
     rd.result = { convicted, strafe, punished };
@@ -846,8 +890,9 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
       <div class="panel"><div class="ev">Was wirklich geschah</div><div class="say" style="font-size:clamp(18px,1.7vw,28px)">${esc(story)}</div></div>
       <div class="say" style="color:var(--gold)">${esc(verdictLine)}</div>
       ${insLine ? `<div class="say" style="font-size:clamp(16px,1.4vw,24px)">${esc(insLine)}</div>` : ""}
-      ${strafe ? `<div class="strafe"><div class="kicker">Die Strafe</div><div class="say">${esc(strafe)}</div></div>` : ""}`;
-    await speak(`${defName} war ${guilty ? "schuldig" : "unschuldig"}. ${story} ${verdictLine} ${insLine}${strafe ? " Die Strafe: " + strafe : ""}`);
+      ${strafe ? `<div class="strafe"><div class="kicker">Die Strafe</div><div class="say">${esc(strafe)}</div></div>` : ""}
+      ${bribeLine ? `<div class="say" style="font-size:clamp(15px,1.3vw,22px)">${esc(bribeLine)}</div>` : ""}`;
+    await speak(`${defName} war ${guilty ? "schuldig" : "unschuldig"}. ${story} ${verdictLine} ${insLine}${strafe ? " Die Strafe: " + strafe : ""} ${bribeLine}`);
     await wait(4000);
 
     // Tabelle
@@ -886,6 +931,7 @@ Format: {"kommentar":"2 bis 3 kurze, scharfe Sätze mit Bezug auf konkrete Antwo
     if (v.best && pts[v.best] != null) pts[v.best] += 2;
     const defPts = Math.round(v.note / 3.4);
     pts[def] += defPts;
+    const bribeLine = applyBribes(rd, pts);
     Object.keys(pts).forEach(p => { if (S.players[p]) S.players[p].score += pts[p]; });
     S.lastPts = pts;
     rd.result = { convicted: null, strafe: "", punished: [] };
@@ -912,8 +958,9 @@ Format: {"kommentar":"2 bis 3 kurze, scharfe Sätze mit Bezug auf konkrete Antwo
       <div class="say" style="font-size:clamp(17px,1.5vw,26px)">${esc(c.urteil)}</div>
       <div class="say" style="font-size:clamp(16px,1.4vw,24px);color:var(--gold)">${esc(c.nachsatz)}</div>
       <div class="say" style="font-size:clamp(16px,1.4vw,24px)">${rightNames.length ? `Richtig getippt (+2): ${esc(rightNames.join(", "))}` : "Keiner hat richtig getippt."}</div>
+      ${bribeLine ? `<div class="say" style="font-size:clamp(15px,1.3vw,22px)">${esc(bribeLine)}</div>` : ""}
       <div class="small">Quelle: ${esc(c.quelle.name)}</div>`;
-    await speak(`Das echte Urteil: ${c.urteil} ${c.nachsatz} ${rightNames.length ? "Richtig getippt haben " + rightNames.join(" und ") + "." : "Keiner von euch lag richtig."}`);
+    await speak(`Das echte Urteil: ${c.urteil} ${c.nachsatz} ${rightNames.length ? "Richtig getippt haben " + rightNames.join(" und ") + "." : "Keiner von euch lag richtig."} ${bribeLine}`);
     await wait(4000);
 
     setPhase("scores");
@@ -922,6 +969,14 @@ Format: {"kommentar":"2 bis 3 kurze, scharfe Sätze mit Bezug auf konkrete Antwo
     persist();
   }
 
+  // Bestechung: kostet 1 Punkt, 50 Prozent Chance auf +3, sonst erwischt und nochmal -2
+  function applyBribes(rd, pts) {
+    const br = Object.keys(rd.bribes || {}).filter(p => pts[p] != null);
+    if (!br.length) return "";
+    const ok = [], caught = [];
+    br.forEach(p => { pts[p] -= 1; if (Math.random() < 0.5) { pts[p] += 3; ok.push(P(p).name); } else { pts[p] -= 2; caught.push(P(p).name); } });
+    return [ok.length ? `Bestechung angenommen: ${ok.join(", ")} kassiert unter dem Tisch plus 2.` : "", caught.length ? `Beim Bestechen erwischt: ${caught.join(", ")}. Minus 3. Schämt euch.` : ""].filter(Boolean).join(" ");
+  }
   async function newEvidence(rd) {
     if (rd.krimi) {
       rd.newClue = rd.c.wendung;
@@ -1012,7 +1067,7 @@ function phoneMain() {
   }
   setInterval(() => {
     if (!st) return;
-    if (me.joined && !st.players.some(p => p.pid === me.pid)) send({ t: "join", pid: me.pid, name: me.name, photo: me.photo });
+    if (me.joined && !st.players.some(p => p.pid === me.pid)) send({ t: "join", pid: me.pid, name: me.name, photo: me.photo, voice: me.voice });
     if (pending) { if (confirmed(pending)) pending = null; else send(pending); }
   }, 3000);
   function submit(msg) { pending = Object.assign({ pid: me.pid, round: st.round, qround: st.qround, qidx: st.qidx }, msg); send(pending); }
@@ -1123,6 +1178,8 @@ function phoneMain() {
     } else {
       h += `<div class="tvhint">Schau auf den Fernseher.</div>${st.neu && st.phase === "evidence" ? `<div class="card"><b>${st.krimi ? "Neue Erkenntnis" : "Neues Beweisstück"}:</b> ${esc(st.neu)}</div>` : ""}${roleCard()}${caseCard()}`;
     }
+    if (inGame && st.round && ["statement", "questions", "reply", "poll"].includes(st.phase) && !(st.objs || []).includes(me.pid)) h += `<button class="full objbtn" id="obj">EINSPRUCH, EUER EHREN! <small>(1x pro Fall, erscheint groß am Fernseher)</small></button>`;
+    if (inGame && st.phase === "vote" && !(st.bribes || []).includes(me.pid)) h += `<button class="full ghost" id="bribe">Richter bestechen <small>(kostet 1 Punkt, 50:50 auf +3, sonst nochmal -2)</small></button>`;
     h += `<div class="small center" style="margin-top:auto">Runde ${st.round || "-"} von ${st.total} · ${meP.score} Punkte</div></div>`;
     app.innerHTML = h;
     bind(isDef);
@@ -1133,6 +1190,10 @@ function phoneMain() {
   setInterval(tick, 500);
 
   function bind(isDef) {
+    const ob = document.getElementById("obj");
+    if (ob) ob.onclick = () => { const m = { t: "obj", pid: me.pid, round: st.round }; send(m); setTimeout(() => send(m), 1500); ob.disabled = true; ob.textContent = "Einspruch eingelegt!"; if (navigator.vibrate) navigator.vibrate(80); };
+    const bb = document.getElementById("bribe");
+    if (bb) bb.onclick = () => { const m = { t: "bribe", pid: me.pid, round: st.round }; send(m); setTimeout(() => send(m), 1500); bb.disabled = true; bb.textContent = "Umschlag unter dem Tisch übergeben…"; };
     const ed = document.getElementById("edit"); if (ed) ed.onclick = () => { me.joined = false; viewKey = "join"; joinView(); };
     const role = document.getElementById("role"); if (role) role.ontoggle = () => roleOpen = role.open;
     const ak = document.getElementById("akte"); if (ak) ak.ontoggle = () => akteOpen = ak.open;
@@ -1188,9 +1249,16 @@ function phoneMain() {
       <div class="card"><b>Fahndungsfoto</b> <span class="small">(optional, erscheint auf dem Fernseher)</span>
         <div class="photo" style="margin-top:10px"><div id="pv">${mugHTML({ name: me.name || "?", photo: me.photo })}</div>
         <label style="flex:1"><input id="ph" type="file" accept="image/*" capture="user" style="display:none"><span style="display:block;text-align:center;padding:14px;border:2px solid rgba(255,255,255,.35);border-radius:14px;font-weight:800">Selfie machen</span></label></div></div>
+      <div class="card"><label for="vc"><b>Deine Stimme im Gerichtssaal</b></label><p class="small" style="margin:4px 0 8px">Damit liest der Fernseher deine Fragen und Antworten vor.</p>
+        <div style="display:flex;gap:8px"><select id="vc">${VOICES.map(v => `<option value="${v.id}" ${v.id === (me.voice || "normal") ? "selected" : ""}>${esc(v.label)}</option>`).join("")}</select><button class="ghost" id="vtest" style="white-space:nowrap">Anhören</button></div></div>
       <button class="full" id="go">Einchecken</button>
       <div class="small center">Raum ${esc(code)}</div></div>`;
     const nm = document.getElementById("nm"); nm.value = me.name || "";
+    const vc = document.getElementById("vc");
+    vc.onchange = () => { me.voice = vc.value; };
+    document.getElementById("vtest").onclick = () => {
+      try { const pv = voiceOf(vc.value); speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance("Euer Ehren, ich war das nicht."); u.lang = "de-DE"; const dv = speechSynthesis.getVoices().filter(v => /^de/i.test(v.lang)); if (dv.length) u.voice = dv[pv.v % dv.length]; u.pitch = pv.pitch; u.rate = pv.rate; speechSynthesis.speak(u); } catch (e) { toast("Vorhören geht hier nicht. Auf dem Fernseher klappt es trotzdem."); }
+    };
     document.getElementById("ph").onchange = e => {
       const f = e.target.files && e.target.files[0]; if (!f) return;
       const img = new Image(); const url = URL.createObjectURL(f);
@@ -1206,9 +1274,9 @@ function phoneMain() {
     };
     document.getElementById("go").onclick = () => {
       const n = nm.value.trim(); if (!n) { toast("Name fehlt."); return; }
-      me.name = n.slice(0, 16); me.joined = true; saveMe();
+      me.name = n.slice(0, 16); me.voice = vc.value; me.joined = true; saveMe();
       try { if (navigator.wakeLock) navigator.wakeLock.request("screen").catch(() => {}); } catch (e) {}
-      send({ t: "join", pid: me.pid, name: me.name, photo: me.photo, fresh: true });
+      send({ t: "join", pid: me.pid, name: me.name, photo: me.photo, voice: me.voice, fresh: true });
       viewKey = ""; render(true);
     };
   }
@@ -1229,7 +1297,7 @@ function phoneMain() {
       } else priv = m;
       render();
     });
-    if (me.joined) send({ t: "join", pid: me.pid, name: me.name, photo: me.photo });
+    if (me.joined) send({ t: "join", pid: me.pid, name: me.name, photo: me.photo, voice: me.voice });
     send({ t: "hello", pid: me.pid });
   })();
 }

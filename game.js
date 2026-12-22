@@ -59,7 +59,7 @@ if (params.has("r")) phoneMain(); else hostMain();
 function hostMain() {
   let S = load("kig_host2", null);
   let client = null, skipFn = null, live = null, liveTimer = null, voice = null;
-  const persist = () => save("kig_host2", S);
+  const persist = () => { if (!hostDead) save("kig_host2", S); };
 
   function newState() {
     const L = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -69,7 +69,19 @@ function hostMain() {
   if (!S || !S.code) S = newState();
   if (!S.mode) S.mode = "witz";
   AI.setStyle(S.mode);
-  const K = () => S.mode === "krimi";
+  // Modus wird beim Spielstart festgeschrieben und gilt bis zum Finale
+  const K = () => (S.round > 0 && S.gameMode ? S.gameMode : S.mode) === "krimi";
+  const HOST_ID = Math.random().toString(36).slice(2, 10);
+  let hostDead = false;
+  function killHost(why) {
+    if (hostDead) return; hostDead = true;
+    try { if (client) client.end(true); } catch (e) {}
+    try { speechSynthesis.cancel(); } catch (e) {}
+    document.body.innerHTML = `<div class="setup" style="margin-top:12vh;text-align:center"><h1>Dieses Fenster ist pausiert</h1><p>${esc(why)}</p><p class="small">Damit sich zwei Fenster nicht gegenseitig das Spiel zerschießen, läuft der Gerichtssaal nur in einem Fenster.</p><button onclick="location.reload()">Hier weiterspielen</button></div>`;
+  }
+  // Nur ein Gerichtssaal pro Browser: neues Fenster pausiert alte
+  let bc = null;
+  try { bc = new BroadcastChannel("kig-host"); bc.onmessage = e => { if (e.data && e.data.t === "claim" && e.data.id !== HOST_ID) killHost("Der Gerichtssaal wurde in einem anderen Fenster oder Tab geöffnet."); }; } catch (e) {}
 
   /* ---------- Ton & Stimme ---------- */
   let ac = null;
@@ -196,7 +208,7 @@ function hostMain() {
     return o;
   }
   let pubT = null;
-  function broadcast() { renderBoard(); clearTimeout(pubT); pubT = setTimeout(() => { if (client) client.publish(T() + "/state", JSON.stringify(publicState()), { qos: 1, retain: true }); persist(); }, 60); }
+  function broadcast() { if (hostDead) return; renderBoard(); clearTimeout(pubT); pubT = setTimeout(() => { if (hostDead) return; if (client) client.publish(T() + "/state", JSON.stringify(publicState()), { qos: 1, retain: true }); persist(); }, 60); }
   function sendPrivate(pid, data) { if (client) client.publish(T() + "/p/" + pid, JSON.stringify(data), { qos: 1, retain: true }); }
 
   function onMsg(topic, buf) {
@@ -255,9 +267,12 @@ function hostMain() {
     app.innerHTML = `<div class="setup">
       <h1 style="font-size:56px">Richter Gnadenlos</h1>
       <div class="small">Die KI-Gerichtsshow. Diese Seite gehört auf den Fernseher. Die Handys scannen gleich den QR-Code.</div>
-      <div class="row"><label for="gmode">Spielmodus</label>
-        <select id="gmode"><option value="witz">Witz-Modus: erfundene, derbe Fälle</option><option value="krimi">Krimi-Modus: echte, skurrile Fälle (ernster)</option></select>
-        <div class="small">Im Krimi-Modus spielt einer den echten Angeklagten, die anderen verhören ihn und tippen am Ende das echte Urteil.</div></div>
+      <div class="row"><b>Was wollt ihr spielen?</b>
+        <div class="modepick" role="radiogroup" aria-label="Spielmodus">
+          <button class="mcard" data-mode="witz" role="radio"><b>Witz-Modus</b><span>Erfundene, derbe Fälle. Einer ist heimlich schuldig oder unschuldig, ein Insider weiß es. Schwarzer Humor.</span></button>
+          <button class="mcard" data-mode="krimi" role="radio"><b>Krimi-Modus</b><span>Echte, skurrile Fälle. Einer spielt den echten Angeklagten. Am Ende tippt ihr das echte Urteil. Ernster Ton.</span></button>
+        </div>
+        <div class="small" id="modehint"></div></div>
       <div class="row"><label for="aimode">KI-Richter</label>
         <select id="aimode">
           <option value="puter">Claude über Puter (kostenlos, einmal anmelden)</option>
@@ -292,8 +307,13 @@ function hostMain() {
     document.getElementById("voicetest").onclick = () => { actx(); gavel(2); speak("Ruhe im Saal! Ihr seid alle schuldig."); };
     document.getElementById("rounds").onchange = e => { S.total = +e.target.value; persist(); };
     document.getElementById("qr").onchange = e => { S.qrounds = +e.target.value; persist(); };
-    const gm = document.getElementById("gmode"); gm.value = S.mode;
-    gm.onchange = () => { S.mode = gm.value; AI.setStyle(S.mode); persist(); };
+    const syncMode = () => {
+      document.querySelectorAll(".mcard").forEach(b => { const on = b.dataset.mode === S.mode; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
+      const h = document.getElementById("modehint");
+      if (h) h.textContent = running && S.gameMode && S.gameMode !== S.mode ? "Achtung: Das laufende Spiel war im anderen Modus. Mit diesem Modus startet ein neues Spiel, die Spieler bleiben." : "Der Modus gilt für das ganze Spiel bis zum Finale.";
+    };
+    document.querySelectorAll(".mcard").forEach(b => b.onclick = () => { S.mode = b.dataset.mode; AI.setStyle(S.mode); persist(); syncMode(); });
+    syncMode();
     const lr = document.getElementById("ligareset");
     if (lr) lr.onclick = () => { if (lr.dataset.sure) { save("kig_liga", {}); lr.remove(); toast("Liga gelöscht."); } else { lr.dataset.sure = "1"; lr.textContent = "Wirklich? Nochmal klicken."; } };
     const rs = document.getElementById("reset");
@@ -303,12 +323,19 @@ function hostMain() {
       if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); }
       if (AI.mode === "puter") AI.loadPuter().catch(() => {});
       const btn = document.getElementById("open"); btn.disabled = true; btn.textContent = "Verbinde…";
+      if (running && S.gameMode && S.gameMode !== S.mode) { S.round = 0; S.rd = null; S.final = null; S.lastPts = {}; S.gameMode = null; S.order.forEach(p => S.players[p].score = 0); }
+      if (bc) bc.postMessage({ t: "claim", id: HOST_ID });
       try {
         client = await connectAny();
       } catch (e) { btn.disabled = false; btn.textContent = "Nochmal versuchen"; toast("Keine Verbindung zum Nachrichtendienst. Internet prüfen.", 5000); return; }
-      client.subscribe(T() + "/in", { qos: 1 });
-      client.on("message", onMsg);
-      client.on("connect", () => { client.subscribe(T() + "/in", { qos: 1 }); broadcast(); });
+      client.subscribe([T() + "/in", T() + "/host"], { qos: 1 });
+      client.on("message", (topic, buf) => {
+        if (topic.endsWith("/host")) { try { const m = JSON.parse(buf.toString()); if (m.id && m.id !== HOST_ID && m.at > hostAt) killHost("Ein anderes Gerät hat diesen Gerichtssaal übernommen."); } catch (e) {} return; }
+        onMsg(topic, buf);
+      });
+      const hostAt = Date.now();
+      client.publish(T() + "/host", JSON.stringify({ id: HOST_ID, at: hostAt }), { qos: 1, retain: true });
+      client.on("connect", () => { client.subscribe([T() + "/in", T() + "/host"], { qos: 1 }); broadcast(); });
       buildTV(); ["saal", "anklage", "anklagebank", "geschworene", "beweis", "beratung", "schuldig", "freispruch", "wahrheit", "finale"].forEach(n => { const im = new Image(); im.onload = () => imgOk[n] = true; im.onerror = () => imgOk[n] = false; im.src = `img/${n}.jpg`; });
       if (running) { S.round = Math.max(0, (S.rd ? S.rd.r : S.round) - 1); S.phase = "lobby"; }
       S.phase = "lobby"; refreshStage(); broadcast();
@@ -651,8 +678,9 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
     const fb = document.getElementById("bstart2"); if (fb) fb.remove();
     if (S.round === 0) {
       S.order.forEach(p => S.players[p].score = 0); S.charges = []; S.history = []; S.usedCases = [];
+      S.gameMode = S.mode; AI.setStyle(S.gameMode);
       S.defOrder = shuffle(S.order); prefetchCache = {};
-      const sh = shuffle(S.order); S.hate = sh[0]; S.love = S.order.length >= 3 ? sh[1] : null;
+      const sh = shuffle(S.order); S.hate = K() ? null : sh[0]; S.love = !K() && S.order.length >= 3 ? sh[1] : null;
       prefetch(1);
       setPhase("intro");
       if (K()) {
@@ -699,7 +727,8 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
     setPhase("call");
     stage().innerHTML = `<div class="kicker">Runde ${S.round} von ${S.total}</div><h1>Der nächste Fall<br>wird aufgerufen<span class="dots"></span></h1>`;
     drumroll(true);
-    const [c] = await Promise.all([pf.def === def ? pf.p : makeCase(def), sleep(2500)]);
+    let [c] = await Promise.all([pf.def === def ? pf.p : makeCase(def), sleep(2500)]);
+    if (!!c.krimi !== K()) c = await makeCase(def);
     drumroll(false);
     rd.c = c; S.charges.push(c.fall);
     if (S.round < S.total) prefetch(S.round + 1);
@@ -745,8 +774,8 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
     rd.qopts = shuffle(c.fragen).slice(0, 4);
     setPhase("statement");
     stage().innerHTML = banner("Die Aussage", "Der Angeklagte tritt in den Zeugenstand") + courtroom(def, jurors) +
-      `<div class="panel"><div class="say" id="st">${esc(defName)} erzählt am Handy, was an diesem Abend wirklich passiert ist<span class="dots"></span></div></div><div class="timer" id="tmr">120</div>`;
-    speak(`${defName}, treten Sie vor. Erzählen Sie dem Gericht, was an diesem Abend wirklich passiert ist. Und lügen Sie gut.`);
+      `<div class="panel"><div class="say" id="st">${esc(defName)} ${c.krimi ? "schildert am Handy seine Sicht der Dinge" : "erzählt am Handy, was an diesem Abend wirklich passiert ist"}<span class="dots"></span></div></div><div class="timer" id="tmr">120</div>`;
+    speak(c.krimi ? `${defName}, treten Sie in den Zeugenstand. Schildern Sie dem Gericht Ihre Sicht der Dinge.` : `${defName}, treten Sie vor. Erzählen Sie dem Gericht, was an diesem Abend wirklich passiert ist. Und lügen Sie gut.`);
     botAct();
     await waitPhase(120, () => !!rd.stmt, false);
     if (skipFn) skip();

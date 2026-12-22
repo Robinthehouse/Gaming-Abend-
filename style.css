@@ -307,3 +307,11 @@ body.inlobby .stage{padding-bottom:84px}
 .jrow{flex-wrap:nowrap}
 .jury2 .fig{width:clamp(54px,5.6vw,104px);flex:0 1 auto;min-width:0}
 .objbtn{background:#1c0306;border:2px solid var(--red);color:var(--red)}
+.modepick{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:8px}
+.mcard{display:flex;flex-direction:column;gap:6px;text-align:left;background:rgba(0,0,0,.35);color:var(--ink);border:2px solid rgba(255,255,255,.25);border-radius:16px;padding:16px 18px;min-height:0;font-weight:500}
+.mcard b{font-family:Anton,sans-serif;font-size:26px;font-weight:400;letter-spacing:.02em}
+.mcard span{font-size:15px;opacity:.85;line-height:1.35}
+.mcard.on{border-color:var(--gold);background:rgba(255,212,0,.14);box-shadow:0 0 0 3px rgba(255,212,0,.35)}
+.mcard.on b{color:var(--gold)}
+.mcard.on b::after{content:"  ✓ gewählt";font-family:Inter,sans-serif;font-size:14px;font-weight:800}
+@media (max-width:700px){.modepick{grid-template-columns:1fr}}

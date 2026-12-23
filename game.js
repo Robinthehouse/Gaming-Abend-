@@ -394,7 +394,8 @@ function hostMain() {
   let fitObs = null;
   function watchStage() {
     const st = stage(); if (!st || fitObs) return;
-    fitObs = new MutationObserver(() => requestAnimationFrame(fitStage));
+    let fitT = null;
+    fitObs = new MutationObserver(() => { requestAnimationFrame(fitStage); clearTimeout(fitT); fitT = setTimeout(fitStage, 1400); });
     fitObs.observe(st, { childList: true, subtree: true, characterData: true });
     window.addEventListener("resize", fitStage);
   }
@@ -753,10 +754,10 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
     flash(); gavel(2); sting();
     stage().innerHTML = c.krimi ? `<div class="kicker">Echter Fall · ${esc(c.jahr)} · ${esc(c.ort)} · ${esc(c.para)}</div>
       <h2 style="color:var(--gold)">${esc(c.titel)}</h2>
-      <div class="defs">${mugHTML(P(def), "big")}<div class="say" style="font-size:clamp(18px,1.6vw,28px)">${esc(defName)} spielt ${esc(c.rolle)}.</div></div>
+      <div class="defs"><div class="bigfig">${figHTML(P(def), "def")}</div><div class="say" style="font-size:clamp(18px,1.6vw,28px)">${esc(defName)} spielt ${esc(c.rolle)}.</div></div>
       <div class="panel"><div class="say">${esc(c.fall)}</div></div>
       <div class="indiz">${c.indizien.map((x, i) => `<div><b>Indiz ${i + 1}</b>${esc(x)}</div>`).join("")}</div>` : `<div class="kicker">Anklage gemäß ${esc(c.para)}</div>
-      <div class="defs">${mugHTML(P(def), "big")}<h1 style="color:var(--gold)">ANGE&shy;KLAGT</h1></div>
+      <div class="defs"><div class="bigfig">${figHTML(P(def), "def")}</div><h1 style="color:var(--gold)">ANGE&shy;KLAGT</h1></div>
       <div class="panel"><div class="say">${esc(c.fall)}</div></div>
       <div class="indiz">${c.indizien.map((x, i) => `<div><b>Indiz ${i + 1}</b>${esc(x)}</div>`).join("")}</div>`;
     await speak(c.krimi ? `Ein echter Fall aus dem Jahr ${c.jahr}. ${c.titel}. ${defName} spielt ${c.rolle}. ${c.fall} Die Indizien. ${c.indizien.join(" ")}` : `Angeklagt ist ${defName}. ${c.fall} Die Indizien. ${c.indizien.join(". ")}.`);
@@ -892,7 +893,7 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
     gavel(3); flash();
     setTimeout(() => (convicted ? wahwah : fanfare)(), 500);
     stage().innerHTML = `<div class="kicker">Im Namen des Volkes${v.ai ? "" : " (Notfall-Richter)"} · Jury ${gv} zu ${fv}</div>
-      <div class="defs">${mugHTML(P(def), "big")}<div class="stamp ${convicted ? "g" : "f"}">${convicted ? "VERUR&shy;TEILT" : "FREI&shy;SPRUCH"}</div></div>
+      <div class="defs"><div class="bigfig">${figHTML(P(def), "def")}</div><div class="stamp ${convicted ? "g" : "f"}">${convicted ? "VERUR&shy;TEILT" : "FREI&shy;SPRUCH"}</div></div>
       <div class="say">${esc(v.reason)}</div>
       ${v.lie ? `<div class="kicker">Lügen-Note für ${esc(defName)}: ${v.lie} von 10</div>` : ""}
       ${v.best ? `<div class="say" style="font-size:clamp(16px,1.4vw,24px)"><b style="color:var(--gold)">Bester Verhörer: ${esc(P(v.best).name)}</b> ${esc(v.bestWhy || "")} +2</div>` : ""}`;
@@ -970,7 +971,7 @@ Format: {"kommentar":"2 bis 3 kurze, scharfe Sätze mit Bezug auf konkrete Antwo
     setPhase("verdict"); S.bgNow = "schuldig"; setBg("schuldig");
     gavel(3);
     stage().innerHTML = `<div class="kicker">Bewertung der Verhandlung${v.ai ? "" : " (Notfall-Richter)"}</div>
-      <div class="defs">${mugHTML(P(def), "big")}<h2 style="color:var(--gold)">Verteidigung: ${v.note}/10</h2></div>
+      <div class="defs"><div class="bigfig">${figHTML(P(def), "def")}</div><h2 style="color:var(--gold)">Verteidigung: ${v.note}/10</h2></div>
       <div class="panel"><div class="say">${esc(v.reason)}</div></div>
       <div class="say" style="font-size:clamp(16px,1.4vw,24px)">${esc(defName)} bekommt +${defPts} für die Verteidigung.${v.best ? ` <b style="color:var(--gold)">Bester Verhörer: ${esc(P(v.best).name)}</b> ${esc(v.bestWhy || "")} +2` : ""}</div>`;
     await speak(`${defName}, Ihre Verteidigung bekommt ${v.note} von 10. ${v.reason}${v.best ? ` Bester Verhörer: ${P(v.best).name}. ${v.bestWhy || ""}` : ""}`);
@@ -1030,8 +1031,8 @@ Format: {"kommentar":"2 bis 3 kurze, scharfe Sätze mit Bezug auf konkrete Antwo
   function scoreboard(title, pts) {
     const sorted = S.order.slice().sort((a, b) => P(b).score - P(a).score);
     const max = Math.max(1, ...sorted.map(p => P(p).score));
-    stage().innerHTML = `<div class="kicker">${esc(title)}</div><h2>Das Strafregister</h2>
-      <div class="board">${sorted.map(p => `<div class="bar"><span>${esc(P(p).name)}</span><div><div class="fill" data-w="${Math.max(2, P(p).score / max * 100)}" style="width:0"></div></div><span class="num">${P(p).score}${pts && pts[p] ? `<small style="font-size:18px;color:var(--green)"> +${pts[p]}</small>` : ""}</span></div>`).join("")}</div>`;
+    stage().innerHTML = `<div class="kicker">${esc(title)}</div><h2>${K() ? "Die Ermittler-Rangliste" : "Das Strafregister"}</h2>
+      <div class="board">${sorted.map(p => `<div class="bar"><span class="bn"><span class="bh">${P(p).photo ? `<img src="${esc(P(p).photo)}" alt="">` : esc(P(p).name.slice(0, 1).toUpperCase())}</span>${esc(P(p).name)}</span><div><div class="fill" data-w="${Math.max(2, P(p).score / max * 100)}" style="width:0"></div></div><span class="num">${P(p).score}${pts && pts[p] ? `<small style="font-size:18px;color:var(--green)"> +${pts[p]}</small>` : ""}</span></div>`).join("")}</div>`;
     requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll(".fill").forEach(f => f.style.width = f.dataset.w + "%")));
   }
 
@@ -1049,7 +1050,7 @@ Gib jedem Spieler einen fiesen, lustigen Ehrentitel.${mood()} Format: {"titel":[
     } catch (e) { console.warn("Finale-KI:", e); }
     await sleep(2500);
     drumroll(false);
-    if (!titles) { const pool = shuffle(C.titel); titles = sorted.map((p, i) => ({ name: P(p).name, titel: pool[i % pool.length], grund: P(p).score + " Punkte" })); words = "Ihr seid alle schuldig. Das Gericht geht jetzt saufen."; }
+    if (!titles) { const pool = shuffle(K() ? ["Meisterdetektiv", "Kronzeuge mit Gedächtnislücken", "Pflichtverteidiger ohne Pflichtgefühl", "Hauptverdächtiger auf Lebenszeit", "Aktenfresser", "Justizirrtum auf zwei Beinen", "Kommissar Zufall", "Der Mann mit dem Bauchgefühl"] : C.titel); titles = sorted.map((p, i) => ({ name: P(p).name, titel: pool[i % pool.length], grund: P(p).score + " Punkte" })); words = K() ? "Die Akten sind geschlossen. Das Gericht vertagt sich auf nächstes Jahr." : "Ihr seid alle schuldig. Das Gericht geht jetzt saufen."; }
     S.final = { ranking: sorted.map(p => ({ pid: p, name: P(p).name, score: P(p).score })), titles };
     // Weihnachts-Liga: Punkte über mehrere Abende
     const liga = load("kig_liga", {});
@@ -1205,7 +1206,8 @@ function phoneMain() {
       const t = f.titles.find(x => x.name === me.name);
       h += `<div class="card center"><h1>Platz ${rank}</h1><p>${meP.score} Punkte</p>${t ? `<h2 style="color:var(--gold)">${esc(t.titel)}</h2><p>${esc(t.grund)}</p>` : ""}</div>`;
     } else {
-      h += `<div class="tvhint">Schau auf den Fernseher.</div>${st.neu && st.phase === "evidence" ? `<div class="card"><b>${st.krimi ? "Neue Erkenntnis" : "Neues Beweisstück"}:</b> ${esc(st.neu)}</div>` : ""}${roleCard()}${caseCard()}`;
+      if (st.phase === "roles") { roleOpen = true; h += `<div class="tvhint" style="font-size:26px">Lies jetzt heimlich deine ${st.krimi ? "Akte" : "Rolle"}.<br><span class="small">Nicht zeigen!</span></div>${roleCard()}${caseCard()}`; }
+      else h += `<div class="tvhint">Schau auf den Fernseher.</div>${st.neu && st.phase === "evidence" ? `<div class="card"><b>${st.krimi ? "Neue Erkenntnis" : "Neues Beweisstück"}:</b> ${esc(st.neu)}</div>` : ""}${roleCard()}${caseCard()}`;
     }
     if (inGame && st.round && ["statement", "questions", "reply", "poll"].includes(st.phase) && !(st.objs || []).includes(me.pid)) h += `<button class="full objbtn" id="obj">EINSPRUCH, EUER EHREN! <small>(1x pro Fall, erscheint groß am Fernseher)</small></button>`;
     if (inGame && st.phase === "vote" && !(st.bribes || []).includes(me.pid)) h += `<button class="full ghost" id="bribe">Richter bestechen <small>(kostet 1 Punkt, 50:50 auf +3, sonst nochmal -2)</small></button>`;

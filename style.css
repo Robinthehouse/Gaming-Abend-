@@ -315,3 +315,12 @@ body.inlobby .stage{padding-bottom:84px}
 .mcard.on b{color:var(--gold)}
 .mcard.on b::after{content:"  ✓ gewählt";font-family:Inter,sans-serif;font-size:14px;font-weight:800}
 @media (max-width:700px){.modepick{grid-template-columns:1fr}}
+/* v17 */
+.phone .vote{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.phone .vote button{font-size:clamp(18px,5.6vw,26px);padding:12px 6px;min-width:0}
+.bigfig{width:clamp(150px,13vw,230px);flex:none}
+.bigfig .fig{width:100%}
+.bigfig .fnm{font-size:clamp(14px,1.2vw,20px)}
+.bar .bn{display:flex;align-items:center;gap:10px;min-width:0}
+.bar .bh{flex:none;width:clamp(34px,3vw,52px);aspect-ratio:1;border-radius:50%;overflow:hidden;background:#cfc6be;color:#3d0710;display:grid;place-items:center;font-family:Anton,sans-serif;font-size:1.2em;border:2px solid #fff}
+.bar .bh img{width:100%;height:100%;object-fit:cover}

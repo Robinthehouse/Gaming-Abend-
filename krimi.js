@@ -1,8 +1,9 @@
 // Krimi-Modus: echte, skurrile Fälle. {A} = Name des Spielers, der den Angeklagten spielt.
-// optionen[0] ist immer das echte Urteil (wird im Spiel gemischt).
+// story = was wirklich geschah (echt, Du-Form). unschuldig/alibi/beweis_* sind für das Spiel erfunden.
+// optionen[0] ist das echte Urteil.
 window.KRIMI = [
   {
-    id: "koepenick", titel: "Der Hauptmann von Köpenick", jahr: "1906", ort: "Köpenick bei Berlin",
+    id: "koepenick", unschuldig: "Du bist nur ein Schuhmacher, der zufällig eine alte Uniform zum Ausbessern in der Werkstatt hatte. Der falsche Hauptmann war ein anderer Mann mit ähnlichem Schnurrbart. Du warst an dem Tag auf dem Amt in Berlin und hast vergeblich auf einen Pass gewartet.", alibi: "Du hast an dem Nachmittag vier Stunden im Wartezimmer eines Berliner Amts gesessen, der Beamte kennt dich.", beweis_schuldig: "Ein Soldat erkennt den Angeklagten an seinen krummen Beinen wieder.", beweis_unschuldig: "Der Trödler sagt, er habe die Uniform einem deutlich größeren Mann verkauft.", titel: "Der Hauptmann von Köpenick", jahr: "1906", ort: "Köpenick bei Berlin",
     rolle: "einen 57-jährigen, mehrfach vorbestraften Schuhmacher",
     vorwurf: "{A} soll in Hauptmannsuniform einen Trupp echter Soldaten auf der Straße unter sein Kommando gestellt, das Rathaus Köpenick besetzt, den Bürgermeister verhaftet und die Stadtkasse mitgenommen haben.",
     para: "§ 132 StGB, Amtsanmaßung",
@@ -17,7 +18,7 @@ window.KRIMI = [
     quelle: { name: "Wikipedia: Wilhelm Voigt", url: "https://de.wikipedia.org/wiki/Wilhelm_Voigt" }
   },
   {
-    id: "kujau", titel: "Die Hitler-Tagebücher", jahr: "1983", ort: "Hamburg und Stuttgart",
+    id: "kujau", unschuldig: "Du handelst zwar mit Militaria, aber die Tagebücher hast du nie geschrieben. Du hast sie selbst von einem Sammler aus der DDR gekauft und für echt gehalten. Der eigentliche Fälscher sitzt woanders.", alibi: "Du hast Quittungen, dass du die Bände selbst teuer von einem Sammler gekauft hast.", beweis_schuldig: "In deiner Werkstatt liegen Schulhefte vom gleichen Typ wie die Tagebücher.", beweis_unschuldig: "Ein Schriftgutachter sagt, die Handschrift passt nicht zu deinen Briefen.", titel: "Die Hitler-Tagebücher", jahr: "1983", ort: "Hamburg und Stuttgart",
     rolle: "einen Militaria-Händler und Hobbymaler aus Stuttgart",
     vorwurf: "{A} soll 60 Bände angeblicher Hitler-Tagebücher selbst geschrieben und über einen Reporter für Millionen an ein großes deutsches Magazin verkauft haben.",
     para: "§ 263 StGB, Betrug",
@@ -32,7 +33,7 @@ window.KRIMI = [
     quelle: { name: "Wikipedia: Hitler-Tagebücher", url: "https://de.wikipedia.org/wiki/Hitler-Tageb%C3%BCcher" }
   },
   {
-    id: "dagobert", titel: "Der Kaufhaus-Erpresser Dagobert", jahr: "1988 bis 1994", ort: "Berlin, Hamburg, Bremen",
+    id: "dagobert", unschuldig: "Du bastelst zwar gern an Modelleisenbahnen, aber mit den Erpressungen hast du nichts zu tun. Die Polizei hat dich wegen deiner Werkstatt voller Schienen verdächtigt. Der echte Dagobert ist ein anderer.", alibi: "Bei einer der Geldübergaben warst du nachweislich auf einer Modellbahn-Messe in Hannover.", beweis_schuldig: "In deiner Werkstatt finden sich Teile, die genau zur Geldkiste am Zug passen.", beweis_unschuldig: "Die Stimme auf den Erpresser-Anrufen klingt laut Gutachter deutlich älter als du.", titel: "Der Kaufhaus-Erpresser Dagobert", jahr: "1988 bis 1994", ort: "Berlin, Hamburg, Bremen",
     rolle: "einen arbeitslosen Lackierer und Bastler aus Berlin",
     vorwurf: "{A} soll unter dem Namen Dagobert Kaufhäuser mit Bomben erpresst und die Polizei sechs Jahre lang bei Geldübergaben vorgeführt haben.",
     para: "§ 253 StGB, Erpressung",
@@ -47,7 +48,7 @@ window.KRIMI = [
     quelle: { name: "Wikipedia: Arno Funke", url: "https://de.wikipedia.org/wiki/Arno_Funke" }
   },
   {
-    id: "postel", titel: "Der falsche Oberarzt", jahr: "1995 bis 1997", ort: "Zschadraß in Sachsen",
+    id: "postel", unschuldig: "Du bist zwar gelernter Briefträger, hast aber später echt Medizin studiert, auf dem zweiten Bildungsweg. Eine Verwechslung mit einem bekannten Hochstapler hat dich vor Gericht gebracht.", alibi: "Du hast ein echtes Examenszeugnis einer Universität, die Prüfer erinnern sich an dich.", beweis_schuldig: "Die Universität, die auf deiner Urkunde steht, hat dich nie eingeschrieben.", beweis_unschuldig: "Ein ehemaliger Professor bestätigt, dass du bei ihm Prüfungen abgelegt hast.", titel: "Der falsche Oberarzt", jahr: "1995 bis 1997", ort: "Zschadraß in Sachsen",
     rolle: "einen gelernten Briefträger aus Bremen",
     vorwurf: "{A} soll zwei Jahre lang als Oberarzt in einer psychiatrischen Klinik gearbeitet, Gutachten geschrieben und Patienten behandelt haben, ohne je Medizin studiert zu haben.",
     para: "§ 132a StGB, Missbrauch von Titeln",
@@ -62,7 +63,7 @@ window.KRIMI = [
     quelle: { name: "Wikipedia: Gert Postel", url: "https://de.wikipedia.org/wiki/Gert_Postel" }
   },
   {
-    id: "beltracchi", titel: "Der Meisterfälscher", jahr: "2010", ort: "Freiburg und Köln",
+    id: "beltracchi", unschuldig: "Du bist Maler und Restaurator. Die Bilder hast du nur im Auftrag aufgefrischt, ohne zu wissen, dass sie gefälscht waren. Den Verkauf hat ein Händler ohne dich eingefädelt.", alibi: "Du hast Rechnungen, die zeigen, dass du nur für Restaurierungen bezahlt wurdest.", beweis_schuldig: "In deinem Atelier steht eine Farbtube mit Titanweiß, halb leer.", beweis_unschuldig: "Der Händler hat die Bilder nachweislich schon vor deiner Restaurierung angeboten.", titel: "Der Meisterfälscher", jahr: "2010", ort: "Freiburg und Köln",
     rolle: "einen Maler aus Freiburg mit Hippie-Vergangenheit",
     vorwurf: "{A} soll zusammen mit seiner Frau jahrzehntelang Gemälde berühmter Maler gefälscht und als Werke einer erfundenen Sammlung für Millionen verkauft haben.",
     para: "§ 263 StGB, Betrug, und § 267 StGB, Urkundenfälschung",
@@ -77,7 +78,7 @@ window.KRIMI = [
     quelle: { name: "Wikipedia: Wolfgang Beltracchi", url: "https://de.wikipedia.org/wiki/Wolfgang_Beltracchi" }
   },
   {
-    id: "rentner", titel: "Die Rentnerbande", jahr: "2009", ort: "Speyer und Chiemgau",
+    id: "rentner", unschuldig: "Du hast auch Geld bei dem Berater verloren und warst bei den Treffen der Geschädigten dabei. Von der Entführung wusstest du aber nichts. Die anderen haben es ohne dich geplant.", alibi: "Am Tag der Entführung warst du mit deinem Kegelverein auf Kaffeefahrt im Harz.", beweis_schuldig: "Dein Auto wurde in der Nacht auf einem Rastplatz an der A8 geblitzt.", beweis_unschuldig: "Der Busfahrer der Kaffeefahrt bestätigt, dass du die ganze Zeit an Bord warst.", titel: "Die Rentnerbande", jahr: "2009", ort: "Speyer und Chiemgau",
     rolle: "einen 74-jährigen Rentner, der sein Erspartes verloren hat",
     vorwurf: "{A} soll mit drei anderen Rentnern seinen Finanzberater entführt, gefesselt im Kofferraum quer durch Deutschland gefahren und in einem Keller festgehalten haben.",
     para: "§ 239a StGB, Erpresserischer Menschenraub",
@@ -92,7 +93,7 @@ window.KRIMI = [
     quelle: { name: "Irish Times: Pensioners jailed for banker kidnap", url: "https://www.irishtimes.com/news/pensioners-jailed-for-banker-kidnap-1.855183" }
   },
   {
-    id: "maple", titel: "Die 100-Kilo-Goldmünze", jahr: "2017", ort: "Bode-Museum Berlin",
+    id: "maple", unschuldig: "Du kennst den Wachmann aus der Schule, mehr nicht. In der Tatnacht warst du zu Hause. Die Goldpartikel stammen von deinem Job in einer Schmuckwerkstatt.", alibi: "Du arbeitest in einer Goldschmiede, dort fällt jeden Tag Goldstaub an.", beweis_schuldig: "Dein Handy war in der Tatnacht in der Funkzelle direkt am Museum eingebucht.", beweis_unschuldig: "Dein Chef bestätigt, dass in eurer Goldschmiede überall Goldstaub liegt.", titel: "Die 100-Kilo-Goldmünze", jahr: "2017", ort: "Bode-Museum Berlin",
     rolle: "einen jungen Mann aus Berlin, Anfang 20",
     vorwurf: "{A} soll nachts eine 100 Kilo schwere Goldmünze im Wert von 3,75 Millionen Euro aus dem Bode-Museum gestohlen haben, durch ein Fenster, mit Schubkarre und Skateboard.",
     para: "§ 244 StGB, Schwerer Diebstahl",
@@ -107,7 +108,7 @@ window.KRIMI = [
     quelle: { name: "LTO: Haftstrafen für Goldmünzen-Diebstahl", url: "https://www.lto.de/recht/nachrichten/n/lg-berlin-freiheitsstrafen-diebstahl-goldmuenze-musem" }
   },
   {
-    id: "panzer", titel: "Der Panzer im Keller", jahr: "2015", ort: "Heikendorf bei Kiel",
+    id: "panzer", unschuldig: "Die Villa hast du erst vor Kurzem gekauft. Der Panzer stand schon im Keller, als du eingezogen bist, und du dachtest, er sei ein Museumsstück des Vorbesitzers.", alibi: "Laut Grundbuch gehört dir das Haus erst seit wenigen Monaten.", beweis_schuldig: "Im Keller liegen Rechnungen für Panzerketten auf deinen Namen.", beweis_unschuldig: "Der Makler bestätigt, dass der Keller beim Verkauf abgeschlossen war.", titel: "Der Panzer im Keller", jahr: "2015", ort: "Heikendorf bei Kiel",
     rolle: "einen 78-jährigen ehemaligen Finanzmann mit Villa an der Ostsee",
     vorwurf: "{A} soll in seinem Keller einen funktionsfähigen Weltkriegspanzer, eine Flugabwehrkanone und einen Torpedo gehortet haben.",
     para: "§ 22a Kriegswaffenkontrollgesetz",
@@ -122,7 +123,7 @@ window.KRIMI = [
     quelle: { name: "Military Times, August 2021", url: "https://www.militarytimes.com/off-duty/military-culture/2021/08/06/84-year-old-german-sentenced-after-hiding-wwii-nazi-tank-anti-aircraft-cannon-in-his-house/" }
   },
   {
-    id: "zitrone", titel: "Der unsichtbare Bankräuber", jahr: "1995", ort: "Pittsburgh, USA",
+    id: "zitrone", unschuldig: "Du siehst dem Räuber nur ähnlich. Am Tag der Überfälle warst du bei der Arbeit. Der Zitronensaft-Trick stammt von einem Bekannten, der dich jetzt vorschiebt.", alibi: "Du hast an dem Tag in einer Autowerkstatt gearbeitet, die Stempelkarte beweist es.", beweis_schuldig: "In deiner Küche stehen sechs leere Flaschen Zitronensaft.", beweis_unschuldig: "Deine Stempelkarte zeigt, dass du zur Tatzeit in der Werkstatt warst.", titel: "Der unsichtbare Bankräuber", jahr: "1995", ort: "Pittsburgh, USA",
     rolle: "einen 44-jährigen Mann aus Pittsburgh",
     vorwurf: "{A} soll am helllichten Tag zwei Banken überfallen haben, ohne Maske, direkt vor den Überwachungskameras.",
     para: "18 U.S.C. § 2113, Bankraub",
@@ -137,7 +138,7 @@ window.KRIMI = [
     quelle: { name: "Wikipedia: 1995 Greater Pittsburgh bank robberies", url: "https://en.wikipedia.org/wiki/1995_Greater_Pittsburgh_bank_robberies" }
   },
   {
-    id: "katze", titel: "Die Katze, die Unfallflucht beging", jahr: "um 2004", ort: "Osnabrück",
+    id: "katze", unschuldig: "Deine Katze ist eine reine Wohnungskatze und war an dem Abend nachweislich zu Hause. Die Täterin war eine andere Katze aus der Straße.", alibi: "Deine Katze darf nie raus, die Nachbarin hat sie am Abend am Fenster sitzen sehen.", beweis_schuldig: "An der Unfallstelle wurden Katzenhaare in der Farbe deiner Katze gefunden.", beweis_unschuldig: "Die Nachbarin hat deine Katze zur Unfallzeit am Fenster gesehen.", titel: "Die Katze, die Unfallflucht beging", jahr: "um 2004", ort: "Osnabrück",
     rolle: "einen Katzenbesitzer aus der Nachbarschaft",
     vorwurf: "{A} soll als Halter einer Katze haften, die in der Dämmerung vor einem Radfahrer über die Straße lief. Der Radfahrer stürzte beim Ausweichen und verlangt Schadenersatz.",
     para: "§ 833 BGB, Tierhalterhaftung",

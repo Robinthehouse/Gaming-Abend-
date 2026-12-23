@@ -200,10 +200,10 @@ function hostMain() {
       lastPts: S.lastPts || {}, step: stepOf(S.phase), turn: turnInfo(), kicked: S.kicked || [],
       objs: Object.keys(rd.objs || {}), bribes: Object.keys(rd.bribes || {}),
       krimi: K(), titel: c.titel || "", jahr: c.jahr || "", ort: c.ort || "",
-      kopts: K() && c.optionen && ["vote", "deliberate", "verdict", "truth", "scores"].includes(S.phase) ? c.optionen : []
+      kopts: []
     };
     if (rd.result && ["verdict", "truth", "scores"].includes(S.phase)) o.result = { convicted: rd.result.convicted, strafe: rd.result.strafe };
-    if (rd.result && ["truth", "scores"].includes(S.phase)) { o.result.truth = rd.guilty; o.result.insider = rd.insider; o.result.punished = rd.result.punished; if (rd.krimi) { o.result.richtig = c.optionen[c.richtig]; o.result.urteil = c.urteil; } }
+    if (rd.result && ["truth", "scores"].includes(S.phase)) { o.result.truth = rd.guilty; o.result.insider = rd.insider; o.result.punished = rd.result.punished; if (rd.krimi) { o.result.urteil = c.urteil; } }
     if (S.phase === "final" && S.final) o.final = S.final;
     return o;
   }
@@ -557,7 +557,8 @@ function hostMain() {
     const order = shuffle([0, 1, 2, 3]);
     return { krimi: true, id: f.id, titel: f.titel, jahr: f.jahr, ort: f.ort, rolle: f.rolle, fall: fill(f.vorwurf), para: f.para,
       indizien: f.indizien.slice(), fragen: f.fragen.slice(), story: f.story, schnipsel: f.schnipsel.slice(), wendung: f.wendung,
-      optionen: order.map(i => f.optionen[i]), richtig: order.indexOf(0), urteil: f.urteil, nachsatz: f.nachsatz, quelle: f.quelle, ai: false };
+      optionen: order.map(i => f.optionen[i]), richtig: order.indexOf(0), urteil: f.urteil, nachsatz: f.nachsatz, quelle: f.quelle, ai: false,
+      schuldig: f.story, unschuldig: f.unschuldig, alibi: f.alibi, beweis_schuldig: f.beweis_schuldig, beweis_unschuldig: f.beweis_unschuldig };
   }
   async function makeCase(def) {
     if (K()) return krimiCase(def);
@@ -686,14 +687,14 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
       setPhase("intro");
       if (K()) {
         stage().innerHTML = banner("Krimi-Modus", "Echte Fälle. Echte Urteile.") + `<div class="howto">
-        <div><b>1 · Anklage</b>Ein echter, skurriler Fall. Einer von euch spielt den Angeklagten und kennt am Handy die Fakten.</div>
-        <div><b>2 · Aussage</b>Er verteidigt sich. Der Richter sagt, wie glaubwürdig das klingt.</div>
-        <div><b>3 · Verhör</b>Jeder Geschworene hat ein geheimes Aktendetail. Nutzt es für eure Fragen.</div>
-        <div><b>4 · Urteil</b>Alle tippen, wie das echte Gericht entschieden hat. Richtig: +2 Punkte.</div></div>
+        <div><b>1 · Anklage</b>Ein echter, skurriler Fall. Einer von euch ist angeklagt und erfährt geheim: echter Täter oder unschuldig verwechselt.</div>
+        <div><b>2 · Aussage</b>Er verteidigt sich. Lügen oder Wahrheit, der Richter sagt, wie glaubwürdig das klingt.</div>
+        <div><b>3 · Verhör</b>Jeder Geschworene hat ein echtes Aktendetail, einer ist Insider. Grillt ihn mit Fragen.</div>
+        <div><b>4 · Urteil</b>Schuldig oder unschuldig? Danach die Wahrheit, und wie der echte Fall ausging.</div></div>
         <div class="say" style="font-size:clamp(16px,1.4vw,22px)">Die Fallakte könnt ihr jederzeit am Handy aufklappen.</div>`;
         gavel(3); sting();
         await wait(900);
-        await speak("Ruhe im Saal. Heute verhandeln wir echte Fälle. Alles ist wirklich passiert. Einer von euch spielt den Angeklagten, die anderen verhören ihn. Am Ende tippt ihr, wie das echte Gericht entschieden hat. Die Fallakte habt ihr am Handy.");
+        await speak("Ruhe im Saal. Heute verhandeln wir echte Fälle. Die Taten sind wirklich passiert. Aber ob der Angeklagte vor euch der echte Täter ist oder nur verwechselt wurde, weiß nur er selbst. Verhört ihn und findet es heraus. Am Ende erfahrt ihr, wie der echte Fall ausging.");
       } else {
       stage().innerHTML = banner("So läuft ein Fall", "Ruhe im Saal!") + `<div class="howto">
         <div><b>1 · Anklage</b>Einer wird angeklagt. Nur er sieht am Handy, ob er es war. Ein Geschworener ist heimlich Insider.</div>
@@ -719,7 +720,7 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
     const pf = prefetch(S.round);
     const def = S.order.includes(pf.def) ? pf.def : rnd(S.order);
     const jurors = S.order.filter(p => p !== def);
-    const insider = !K() && jurors.length >= 3 ? rnd(jurors) : null;
+    const insider = jurors.length >= 3 ? rnd(jurors) : null;
     const guilty = Math.random() < 0.55;
     const rd = S.rd = { r: S.round, def, insider, guilty, krimi: K(), c: null, votes: {}, asker: null, qopts: [], question: "", newClue: "", result: null, roles: {} };
 
@@ -739,7 +740,8 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
     const snip = c.krimi ? shuffle(c.schnipsel) : [];
     S.order.forEach((p, i) => {
       if (c.krimi) {
-        const role = p === def ? { round: S.round, role: "def", krimi: true, rolle: c.rolle, story: c.story, defName }
+        const role = p === def ? { round: S.round, role: "def", krimi: true, guilty, rolle: c.rolle, story: guilty ? c.schuldig : c.unschuldig, alibi: guilty ? "" : c.alibi, defName }
+          : p === insider ? { round: S.round, role: "insider", krimi: true, guilty, story: guilty ? c.schuldig : c.unschuldig, defName }
           : { round: S.round, role: "jury", krimi: true, schnipsel: [snip[jurors.indexOf(p) % snip.length]], defName };
         rd.roles[p] = role; sendPrivate(p, role); return;
       }
@@ -765,7 +767,7 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
     // Rollen ansehen
     setPhase("roles");
     stage().innerHTML = `<div class="kicker">Geheime Rollen</div><h1>Schaut heimlich<br>auf eure Handys.</h1>
-      ${c.krimi ? `<div class="roles"><div><b>${esc(defName)}</b> kennt die Fakten des Angeklagten.</div><div><b>Jeder Geschworene</b> hat ein geheimes Aktendetail.</div><div><b>Das echte Urteil</b> kennt niemand.</div></div>` : `<div class="roles"><div><b>${esc(defName)}</b> weiß, ob er es war.</div><div><b>Ein Insider</b> unter euch kennt die Wahrheit.</div><div><b>Alle anderen</b> müssen es herausfinden.</div></div>`}
+      ${c.krimi ? `<div class="roles"><div><b>${esc(defName)}</b> weiß, ob er der echte Täter ist.</div><div><b>Ein Insider</b> unter euch kennt die Wahrheit.</div><div><b>Alle anderen</b> haben ein echtes Aktendetail und müssen es herausfinden.</div></div>` : `<div class="roles"><div><b>${esc(defName)}</b> weiß, ob er es war.</div><div><b>Ein Insider</b> unter euch kennt die Wahrheit.</div><div><b>Alle anderen</b> müssen es herausfinden.</div></div>`}
       <div style="display:flex;gap:30px;align-items:center"><div class="timer" id="tmr">20</div></div>`;
     speak("Schaut jetzt heimlich auf eure Handys. Und lasst euch nicht in die Karten gucken.");
     await waitPhase(20, null, false);
@@ -830,14 +832,14 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
       if (q < maxQ) {
         setPhase("poll");
         stage().innerHTML = banner("Zwischenabstimmung", "Reicht euch das?") + courtroom(def, jurors, true) +
-          `<div class="say">${rd.krimi ? "Bereit für das Urteil oder weiter verhören?" : "Schuldig, unschuldig oder weiter verhören? Seid ihr euch nicht einig, geht es in die nächste Runde."}</div><div class="timer" id="tmr">30</div>`;
-        speak(rd.krimi ? "Reicht euch das? Bereit für das Urteil, oder weiter verhören?" : "Reicht euch das? Schuldig, unschuldig, oder weiter verhören?");
+          `<div class="say">${false ? "" : "Schuldig, unschuldig oder weiter verhören? Seid ihr euch nicht einig, geht es in die nächste Runde."}</div><div class="timer" id="tmr">30</div>`;
+        speak(false ? "" : "Reicht euch das? Schuldig, unschuldig, oder weiter verhören?");
         botAct();
         await waitPhase(30, () => jurors.every(p => rd.polls[p]));
         const cnt = { g: 0, f: 0, w: 0 }; Object.values(rd.polls).forEach(x => cnt[x] = (cnt[x] || 0) + 1);
         const tot = cnt.g + cnt.f + cnt.w;
         const decided = tot > 0 && Math.max(cnt.g, cnt.f) >= Math.ceil(tot * 2 / 3) && cnt.w < Math.max(cnt.g, cnt.f);
-        stage().innerHTML = banner("Zwischenabstimmung", rd.krimi ? `${cnt.g} bereit · ${cnt.w} weiter verhören` : `${cnt.g} schuldig · ${cnt.f} unschuldig · ${cnt.w} weiter`) + jurybox(jurors);
+        stage().innerHTML = banner("Zwischenabstimmung", false ? "" : `${cnt.g} schuldig · ${cnt.f} unschuldig · ${cnt.w} weiter`) + jurybox(jurors);
         await speak(decided ? "Die Geschworenen sind sich einig genug. Wir kommen zum Urteil." : "Ihr seid euch nicht einig. Weiter geht's mit dem Verhör.");
         if (decided) break;
       }
@@ -845,7 +847,7 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
 
     // Abstimmung
     setPhase("vote");
-    if (rd.krimi) {
+    if (false) {
       stage().innerHTML = banner("Wie ging der echte Fall aus?", "Alle tippen am Handy, auch der Angeklagte") + jurybox(S.order, true) +
         `<div class="indiz">${c.optionen.map((x, i) => `<div><b>${"ABCD"[i]}</b>${esc(x)}</div>`).join("")}</div><div class="timer" id="tmr">60</div>`;
       broadcast(); botAct();
@@ -881,12 +883,12 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
     if (unmasked) pts[def] += 2;
     const punished = convicted ? (guilty ? [def] : jurors.filter(p => rd.votes[p] && rd.votes[p].g === true)) : [];
     if (convicted && !guilty && !punished.length) punished.push(def);
-    const strafe = punished.length ? v.strafe.replace(/\{X\}/g, names(punished)) : "";
+    const strafe = punished.length && !c.krimi ? v.strafe.replace(/\{X\}/g, names(punished)) : "";
     const bribeLine = applyBribes(rd, pts);
     Object.keys(pts).forEach(p => { if (S.players[p]) S.players[p].score += pts[p]; });
     S.lastPts = pts;
     rd.result = { convicted, strafe, punished };
-    S.history.push({ def, fall: c.fall, guilty, convicted });
+    S.history.push({ def, fall: c.krimi ? c.titel : c.fall, guilty, convicted });
 
     // Urteil
     setPhase("verdict"); S.bgNow = convicted ? "schuldig" : "freispruch"; setBg(S.bgNow);
@@ -913,16 +915,19 @@ Format: {"note":5,"kommentar":"2 bis 3 kurze, gnadenlos fiese Sätze, direkt an 
     if (convicted && guilty) verdictLine = "Richtig verurteilt. Die Justiz funktioniert.";
     else if (!convicted && !guilty) verdictLine = "Richtig freigesprochen. Glück gehabt.";
     else if (!convicted && guilty) verdictLine = "Das perfekte Verbrechen! Er hat euch alle verarscht. Plus 5 Punkte.";
-    else verdictLine = "Justizirrtum! Ein Unschuldiger wurde verurteilt. Wer schuldig gestimmt hat, kassiert die Strafe.";
+    else verdictLine = c.krimi ? "Justizirrtum! Ein Unschuldiger wurde verurteilt." : "Justizirrtum! Ein Unschuldiger wurde verurteilt. Wer schuldig gestimmt hat, kassiert die Strafe.";
     const insLine = insider ? (unmasked ? `${P(insider).name} war der Insider. ${defName} hat ihn enttarnt.` : `${P(insider).name} war der Insider.${guess ? " " + defName + " hat auf " + P(guess).name + " getippt. Daneben." : ""}`) : "";
     stage().innerHTML = `<div class="kicker">Die Wahrheit</div>
       <div class="defs"><div class="stamp ${guilty ? "g" : "f"}" style="font-size:clamp(50px,6vw,110px)">${guilty ? "SCHUL&shy;DIG" : "UNSCHUL&shy;DIG"}</div></div>
-      <div class="panel"><div class="ev">Was wirklich geschah</div><div class="say" style="font-size:clamp(18px,1.7vw,28px)">${esc(story)}</div></div>
+      <div class="panel"><div class="ev">${c.krimi ? (guilty ? "Was wirklich geschah · echt" : "Unsere Spielversion · erfunden") : "Was wirklich geschah"}</div><div class="say" style="font-size:clamp(18px,1.7vw,28px)">${esc(story)}</div></div>
+      ${c.krimi ? `<div class="strafe"><div class="kicker">Der echte Fall · ${esc(c.titel)}, ${esc(c.jahr)}</div><div class="say" style="font-size:clamp(16px,1.4vw,24px)">${esc(c.urteil)} ${esc(c.nachsatz)}</div><div class="small">Quelle: ${esc(c.quelle.name)}</div></div>` : ""}
       <div class="say" style="color:var(--gold)">${esc(verdictLine)}</div>
       ${insLine ? `<div class="say" style="font-size:clamp(16px,1.4vw,24px)">${esc(insLine)}</div>` : ""}
       ${strafe ? `<div class="strafe"><div class="kicker">Die Strafe</div><div class="say">${esc(strafe)}</div></div>` : ""}
       ${bribeLine ? `<div class="say" style="font-size:clamp(15px,1.3vw,22px)">${esc(bribeLine)}</div>` : ""}`;
-    await speak(`${defName} war ${guilty ? "schuldig" : "unschuldig"}. ${story} ${verdictLine} ${insLine}${strafe ? " Die Strafe: " + strafe : ""} ${bribeLine}`);
+    await speak(c.krimi
+      ? `${defName} war ${guilty ? "der echte Täter" : "in unserer Version unschuldig"}. ${guilty ? "" : story + " "}${verdictLine} ${insLine} Und so ging der echte Fall aus: ${c.urteil} ${bribeLine}`
+      : `${defName} war ${guilty ? "schuldig" : "unschuldig"}. ${story} ${verdictLine} ${insLine}${strafe ? " Die Strafe: " + strafe : ""} ${bribeLine}`);
     await wait(4000);
 
     // Tabelle
@@ -1008,7 +1013,7 @@ Format: {"kommentar":"2 bis 3 kurze, scharfe Sätze mit Bezug auf konkrete Antwo
     return [ok.length ? `Bestechung angenommen: ${ok.join(", ")} kassiert unter dem Tisch plus 2.` : "", caught.length ? `Beim Bestechen erwischt: ${caught.join(", ")}. Minus 3. Schämt euch.` : ""].filter(Boolean).join(" ");
   }
   async function newEvidence(rd) {
-    if (rd.krimi) {
+    if (false) {
       rd.newClue = rd.c.wendung;
       setPhase("evidence"); flash(); gavel(2); sting();
       stage().innerHTML = banner("Neue Erkenntnis", "Aus der echten Akte") + `<div class="panel"><div class="say">${esc(rd.newClue)}</div></div>`;
@@ -1113,9 +1118,10 @@ function phoneMain() {
     const r = myRole(); if (!r) return "";
     let inner = "";
     if (r.krimi) {
-      if (r.role === "def") inner = `<h2>Du spielst ${esc(r.rolle)}</h2><p><b>Was du weißt:</b> ${esc(r.story)}</p><p>Verteidige dich so überzeugend wie möglich. Der Richter bewertet deine Verteidigung: bis zu 3 Punkte. Das echte Urteil kennst du auch nicht. Richtig getippt: +2.</p>`;
-      else inner = `<h2>Dein geheimes Aktendetail</h2><p>${esc((r.schnipsel || []).join(" "))}</p><p>Bau es in eine gezielte Frage ein. Beste Frage laut Richter: +2. Echtes Urteil richtig getippt: +2.</p>`;
-      return `<details class="secret" id="role" ${roleOpen ? "open" : ""}><summary><b>${r.role === "def" ? "Deine Rolle" : "Deine geheime Akte"}</b> (antippen)</summary>${inner}</details>`;
+      if (r.role === "def") inner = `<h2>Du bist ${r.guilty ? "der ECHTE TÄTER" : "UNSCHULDIG"}</h2><p>Du spielst ${esc(r.rolle)}.</p><p><b>${r.guilty ? "Was wirklich geschah (echt):" : "Deine Version (für das Spiel erfunden):"}</b> ${esc(r.story)}</p>${r.alibi ? `<p><b>Dein Alibi:</b> ${esc(r.alibi)}</p>` : ""}<p>${r.guilty ? "Lüg dich raus. Freispruch: +5 Punkte." : "Überzeug sie von deiner Unschuld. Freispruch: +3 Punkte."} Ein Geschworener ist Insider. Findest du ihn: +2.</p>`;
+      else if (r.role === "insider") inner = `<h2>Du bist der INSIDER</h2><p>${esc(r.defName)} ist <b>${r.guilty ? "der ECHTE TÄTER" : "UNSCHULDIG"}</b>.</p><p><b>Aus Sicht von ${esc(r.defName)}:</b> ${esc(r.story)}</p><p>Bring das Gericht zum richtigen Urteil (+2), aber unauffällig.</p>`;
+      else inner = `<h2>Dein echtes Aktendetail</h2><p>${esc((r.schnipsel || []).join(" "))}</p><p>Ist ${esc(r.defName)} der echte Täter oder nur verwechselt? Bau das Detail in eine Frage ein. Der echte Täter kennt solche Details, ein Unschuldiger eher nicht. Richtig abgestimmt: +1. Beste Frage: +2.</p>`;
+      return `<details class="secret" id="role" ${roleOpen ? "open" : ""}><summary><b>${r.role === "jury" ? "Deine geheime Akte" : "Deine geheime Rolle"}</b> (antippen)</summary>${inner}</details>`;
     }
     if (r.role === "def") inner = `<h2>Du bist ${r.guilty ? "SCHULDIG" : "UNSCHULDIG"}</h2>${r.guilty ? `<p><b>Was wirklich geschah:</b> ${esc(r.story)}</p><p>Lüg, was das Zeug hält. Kommst du frei, gibt es 5 Punkte.</p>` : `<p><b>Dein Alibi:</b> ${esc(r.alibi)}</p><p>Überzeug sie. Freispruch gibt 3 Punkte.</p>`}<p>Ein Geschworener ist Insider und weiß Bescheid. Finde ihn: +2 Punkte.</p>`;
     else if (r.role === "insider") inner = `<h2>Du bist der INSIDER</h2><p>${esc(r.defName)} ist <b>${r.guilty ? "SCHULDIG" : "UNSCHULDIG"}</b>.</p><p>${esc(r.story)}</p><p>Bring das Gericht zum richtigen Urteil (+2), aber unauffällig. Enttarnt ${esc(r.defName)} dich, gibt's nichts.</p>`;
@@ -1173,23 +1179,23 @@ function phoneMain() {
       else if (isDef) h += `<div class="card center"><h2>Antwort abgegeben.</h2></div>${roleCard()}${caseCard()}`;
       else h += `<div class="card">${esc(defName)} antwortet gerade<span class="dots"></span></div>${roleCard()}${caseCard()}`;
     } else if (st.phase === "poll") {
-      if (!isDef && !done) h += `<div class="count" id="cnt"></div><h2>Reicht dir das?</h2><div class="poll">${st.krimi ? `<button class="pg" data-c="g">BEREIT ZUM URTEIL</button>` : `<button class="pg" data-c="g">SCHULDIG</button><button class="pf" data-c="f">UNSCHULDIG</button>`}<button class="pw ghost" data-c="w">WEITER VERHÖREN</button></div>${roleCard()}${caseCard()}`;
+      if (!isDef && !done) h += `<div class="count" id="cnt"></div><h2>Reicht dir das?</h2><div class="poll"><button class="pg" data-c="g">SCHULDIG</button><button class="pf" data-c="f">UNSCHULDIG</button><button class="pw ghost" data-c="w">WEITER VERHÖREN</button></div>${roleCard()}${caseCard()}`;
       else if (!isDef) h += `<div class="card center"><h2>Gestimmt.</h2></div>${roleCard()}${caseCard()}`;
       else h += `<div class="card center"><h2>Die Geschworenen beraten, ob sie dich weiter grillen.</h2></div>${roleCard()}${caseCard()}`;
     } else if (st.phase === "vote") {
       if (done) h += `<div class="card center"><h2>Abgestimmt.</h2><p>Der Richter liest gleich das Protokoll.</p></div>`;
-      else if (st.krimi) h += `<div class="count" id="cnt"></div><h2>Wie ging der echte Fall aus?</h2><p class="small">Richtig getippt: +2 Punkte.</p>${(st.kopts || []).map((x, i) => `<button class="opt" data-o="${i}"><b>${"ABCD"[i]}</b> ${esc(x)}</button>`).join("")}<button class="full" id="vsub" disabled>Tipp abgeben</button>${caseCard()}`;
+      else if (st.krimi && (st.kopts || []).length) h += `<div class="count" id="cnt"></div><h2>Wie ging der echte Fall aus?</h2><p class="small">Richtig getippt: +2 Punkte.</p>${(st.kopts || []).map((x, i) => `<button class="opt" data-o="${i}"><b>${"ABCD"[i]}</b> ${esc(x)}</button>`).join("")}<button class="full" id="vsub" disabled>Tipp abgeben</button>${caseCard()}`;
       else if (isDef) {
         const jur = st.players.filter(p => (st.jurors || []).includes(p.pid));
         h += `<div class="count" id="cnt"></div><h2>Wer ist der Insider?</h2><p class="small">Richtig getippt: +2 Punkte, und er geht leer aus.</p>${jur.map(p => `<button class="opt" data-ins="${esc(p.pid)}">${esc(p.name)}</button>`).join("")}<button class="full" id="vsub" disabled>Tipp abgeben</button>`;
       } else h += `<div class="count" id="cnt"></div><h2>War es ${esc(defName)}?</h2><div class="vote"><button class="g" id="vg">SCHULDIG</button><button class="f" id="vf">UNSCHULDIG</button></div>
           <input id="why" maxlength="140" placeholder="Begründung für den Richter (optional)"><button class="full" id="vsub" disabled>Abstimmen</button>${roleCard()}${caseCard()}`;
-    } else if (st.phase === "verdict" && st.krimi) {
+    } else if (st.phase === "verdict" && st.krimi && !(st.result && st.result.convicted != null)) {
       h += `<div class="card center">Der Richter bewertet die Verhandlung. Gleich kommt das echte Urteil<span class="dots"></span></div>`;
     } else if (st.phase === "truth" && st.krimi) {
       const v = st.result || {};
       const p = (st.lastPts || {})[me.pid] || 0;
-      h += `<div class="card"><b>Das echte Urteil:</b><h2 style="color:var(--gold)">${esc(v.richtig || "")}</h2><p>${esc(v.urteil || "")}</p></div><div class="card center"><h2>${p > 0 ? "+" : ""}${p} Punkte diese Runde</h2></div>`;
+      h += `<div class="tvhint" style="color:${v.truth ? "var(--red)" : "var(--green)"}">${v.truth ? "Er war der ECHTE TÄTER" : "Er war UNSCHULDIG"}</div><div class="card center"><h2>${p > 0 ? "+" : ""}${p} Punkte diese Runde</h2></div><div class="card"><b>Der echte Fall:</b> ${esc(v.urteil || "")}</div>`;
     } else if (st.phase === "verdict") {
       const v = st.result || {};
       h += `<div class="tvhint" style="color:${v.convicted ? "var(--red)" : "var(--green)"}">${v.convicted ? "VERURTEILT" : "FREISPRUCH"}</div><div class="card center">Gleich kommt die Wahrheit<span class="dots"></span></div>`;
@@ -1206,7 +1212,7 @@ function phoneMain() {
       const t = f.titles.find(x => x.name === me.name);
       h += `<div class="card center"><h1>Platz ${rank}</h1><p>${meP.score} Punkte</p>${t ? `<h2 style="color:var(--gold)">${esc(t.titel)}</h2><p>${esc(t.grund)}</p>` : ""}</div>`;
     } else {
-      if (st.phase === "roles") { roleOpen = true; h += `<div class="tvhint" style="font-size:26px">Lies jetzt heimlich deine ${st.krimi ? "Akte" : "Rolle"}.<br><span class="small">Nicht zeigen!</span></div>${roleCard()}${caseCard()}`; }
+      if (st.phase === "roles") { roleOpen = true; h += `<div class="tvhint" style="font-size:26px">Lies jetzt heimlich deine geheime Karte.<br><span class="small">Nicht zeigen!</span></div>${roleCard()}${caseCard()}`; }
       else h += `<div class="tvhint">Schau auf den Fernseher.</div>${st.neu && st.phase === "evidence" ? `<div class="card"><b>${st.krimi ? "Neue Erkenntnis" : "Neues Beweisstück"}:</b> ${esc(st.neu)}</div>` : ""}${roleCard()}${caseCard()}`;
     }
     if (inGame && st.round && ["statement", "questions", "reply", "poll"].includes(st.phase) && !(st.objs || []).includes(me.pid)) h += `<button class="full objbtn" id="obj">EINSPRUCH, EUER EHREN! <small>(1x pro Fall, erscheint groß am Fernseher)</small></button>`;
